@@ -74,7 +74,8 @@ b, strong { font-weight: 650; }
   color: var(--green);
   opacity: .85;
 }
-.nav { display: flex; gap: 2px; flex: 1; }
+.nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
 .navbtn {
   display: flex; align-items: center; gap: 7px;
   padding: 7px 11px;
@@ -298,7 +299,7 @@ b, strong { font-weight: 650; }
   display: grid;
   grid-template-columns: repeat(13, minmax(0, 1fr));
   gap: 3px;
-  max-width: min(760px, calc(100vh - 285px));
+  max-width: min(100%, 760px, calc(100vh - 285px));
 }
 .cell {
   position: relative;
@@ -516,8 +517,10 @@ kbd {
 }
 @media (max-width: 760px) {
   .seats { grid-template-columns: repeat(4, 1fr); }
-  .navbtn { padding: 7px 8px; font-size: 11.5px; }
-  .navbtn span, .navbtn .lbl { display: none; }
+  .navbtn { padding: 7px 8px; font-size: 11.5px; white-space: nowrap; }
+  .navbtn i { display: none; }
+  .hdr { gap: 8px; padding: 0 8px; }
+  .hdr-right .stat { display: none; }
   .trainer, .play, .leaks { grid-template-columns: 1fr; }
   .combo-grid { grid-template-columns: 1fr 1fr; }
 }
