@@ -8,8 +8,6 @@
     "serve": "node tools/serve.js"
   },
   "devDependencies": {
-    "@sparticuz/chromium": "^158.0.0",
-    "jsdom": "^31.0.1",
-    "puppeteer-core": "^25.19.0"
+    "jsdom": "^31.0.1"
   }
 }
