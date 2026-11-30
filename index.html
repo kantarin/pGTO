@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>pGTO — offline preflop trainer</title>
+<meta name="description" content="Offline preflop range explorer, trainer and drills for MTT 8-max." />
+<link rel="stylesheet" href="css/app.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314171a'/%3E%3Ctext x='16' y='22' font-size='16' font-family='monospace' fill='%2338d67d' text-anchor='middle'%3EpG%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="app">
+
+  <header class="hdr">
+    <div class="brand" title="pGTO — personal, offline">
+      <span class="logo">p<span>GTO</span></span>
+      <span class="tag">LOCAL</span>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button data-route="library" class="navbtn"><i>▤</i>Library</button>
+      <button data-route="strategy" class="navbtn"><i>▦</i>Strategy</button>
+      <button data-route="trainer" class="navbtn"><i>◎</i>Trainer</button>
+      <button data-route="drills" class="navbtn"><i>✎</i>Drills</button>
+      <button data-route="play" class="navbtn"><i>▶</i>Play &amp; Explain</button>
+      <button data-route="leaks" class="navbtn"><i>⚑</i>Leak Finder</button>
+    </nav>
+
+    <div class="hdr-right">
+      <div class="stat"><b id="hdr-streak">0</b><span>streak</span></div>
+      <div class="stat"><b id="hdr-acc">—</b><span>accuracy</span></div>
+      <button class="icon-btn" id="btn-help" title="About this build">?</button>
+      <button class="icon-btn" id="btn-settings" title="Settings / data">⚙</button>
+    </div>
+  </header>
+
+  <!-- ============================== LIBRARY ============================== -->
+  <section class="screen" id="screen-library" hidden>
+    <div class="screen-inner">
+      <div class="screen-head">
+        <div>
+          <h1>Library</h1>
+          <p class="sub" id="lib-sub">All preflop spots in this game tree.</p>
+        </div>
+        <div class="filters" id="lib-filters"></div>
+      </div>
+      <div class="lib-grid" id="lib-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============================== STRATEGY ============================= -->
+  <section class="screen" id="screen-strategy" hidden>
+    <div class="strat">
+      <aside class="rail">
+        <div class="game-card">
+          <div class="game-card-top">
+            <span class="gc-type" id="gc-type">MTT</span>
+            <span class="gc-size" id="gc-size">8Max</span>
+          </div>
+          <div class="gc-stack"><b id="gc-stack">40</b><span>bb</span></div>
+          <div class="gc-ante" id="gc-ante">12.5% ante</div>
+          <button class="mini-btn" id="btn-stacks">Hide stacks</button>
+        </div>
+
+        <div class="rail-block">
+          <div class="rail-title">Spot</div>
+          <div class="rail-spot" id="rail-spot">—</div>
+          <div class="rail-src" id="rail-src"></div>
+        </div>
+
+        <div class="rail-block">
+          <div class="rail-title">Range size</div>
+          <div class="rail-rows" id="rail-rows"></div>
+        </div>
+
+        <div class="rail-block rail-grow">
+          <div class="rail-title">Legend</div>
+          <div class="legend" id="legend"></div>
+          <p class="rail-note">
+            Weights are combos-weighted. Click a hand to see its combos, click an
+            action in the bar to walk the tree.
+          </p>
+        </div>
+
+        <div class="rail-block">
+          <button class="ghost-btn" id="btn-edit-range">✎ Edit this range</button>
+          <button class="ghost-btn" id="btn-reset-range" hidden>↺ Reset to source</button>
+          <div class="rail-row2">
+            <button class="ghost-btn" id="btn-copy-link">⧉ Link</button>
+            <button class="ghost-btn" id="btn-import-range">⇩ Import</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="board">
+        <div class="seats" id="seats"></div>
+
+        <div class="board-bottom">
+          <div class="left-col">
+            <div class="spot-bar">
+              <div class="pot-line">
+                <span class="pot" id="pot-label">Pot 2.50bb</span>
+                <span class="pos-chips" id="pos-chips"></span>
+              </div>
+              <div class="mix-bar" id="mix-bar"></div>
+              <div class="action-row" id="action-row"></div>
+            </div>
+
+            <div class="detail">
+              <div class="detail-tabs">
+                <span class="sel">Hand</span>
+                <span class="muted" id="detail-hand-name">—</span>
+              </div>
+              <div class="combo-grid" id="combo-grid"></div>
+              <div class="detail-foot" id="detail-foot"></div>
+            </div>
+          </div>
+
+          <div class="matrix-col">
+            <div class="mtabs" id="mtabs">
+              <button data-mode="strategy" class="on">Strategy</button>
+              <button data-mode="strategyev">Strategy + EV</button>
+              <button data-mode="ev">EV</button>
+              <button data-mode="equity">Equity</button>
+              <button data-mode="aggregate">Aggregate</button>
+            </div>
+            <div class="matrix-wrap">
+              <div class="matrix" id="matrix"></div>
+              <div class="matrix-progress" id="matrix-progress" hidden>
+                <span id="mp-label">Computing…</span>
+                <div class="bar"><i id="mp-bar"></i></div>
+              </div>
+              <div class="aggregate" id="aggregate" hidden></div>
+            </div>
+            <div class="matrix-foot">
+              <span id="mf-left">169 hands · click to select</span>
+              <span id="mf-right" class="muted"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== TRAINER ============================== -->
+  <section class="screen" id="screen-trainer" hidden>
+    <div class="screen-inner">
+      <div class="screen-head">
+        <div>
+          <h1>Trainer</h1>
+          <p class="sub">A random spot, one hand. Pick the action — you get graded against the chart mix.</p>
+        </div>
+        <div class="filters" id="tr-filters"></div>
+      </div>
+
+      <div class="trainer">
+        <div class="tr-card">
+          <div class="tr-meta" id="tr-meta">Press start</div>
+          <div class="tr-hand" id="tr-hand">—</div>
+          <div class="tr-context" id="tr-context"></div>
+          <div class="tr-actions" id="tr-actions"></div>
+          <div class="tr-feedback" id="tr-feedback"></div>
+        </div>
+
+        <div class="tr-side">
+          <div class="stat-cards">
+            <div class="stat-card"><b id="tr-correct">0</b><span>correct</span></div>
+            <div class="stat-card"><b id="tr-total">0</b><span>hands</span></div>
+            <div class="stat-card"><b id="tr-acc">—</b><span>accuracy</span></div>
+            <div class="stat-card"><b id="tr-streak">0</b><span>streak</span></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Session</div>
+            <div id="tr-session" class="kv"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Keyboard</div>
+            <div class="keys">
+              <div><kbd>F</kbd> fold</div><div><kbd>C</kbd> call / check</div><div><kbd>R</kbd> raise</div>
+              <div><kbd>Space</kbd> next</div>
+            </div>
+          </div>
+          <button class="primary-btn" id="tr-start">Start session</button>
+          <button class="ghost-btn" id="tr-reset">Reset stats</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== DRILLS =============================== -->
+  <section class="screen" id="screen-drills" hidden>
+    <div class="screen-inner">
+      <div class="screen-head">
+        <div>
+          <h1>Drills</h1>
+          <p class="sub">Reproduce the range from memory, then get graded hand by hand.</p>
+        </div>
+        <div class="filters" id="dr-filters"></div>
+      </div>
+
+      <div class="drill">
+        <div class="drill-head">
+          <div id="drill-prompt" class="drill-prompt">Pick a drill.</div>
+          <div class="drill-tools">
+            <button class="ghost-btn" id="drill-clear">Clear</button>
+            <button class="primary-btn" id="drill-check">Check</button>
+          </div>
+        </div>
+        <div class="drill-matrix matrix" id="drill-matrix"></div>
+        <div class="drill-foot" id="drill-foot"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ PLAY & EXPLAIN ========================= -->
+  <section class="screen" id="screen-play" hidden>
+    <div class="screen-inner">
+      <div class="screen-head">
+        <div>
+          <h1>Play &amp; Explain</h1>
+          <p class="sub">Play a preflop hand against chart-driven opponents, then read why each seat acted that way.</p>
+        </div>
+        <div class="filters">
+          <button class="primary-btn" id="play-deal">Deal a hand</button>
+        </div>
+      </div>
+      <div class="play">
+        <div class="play-table" id="play-table"></div>
+        <div class="play-side">
+          <div class="panel">
+            <div class="panel-title">Your hand</div>
+            <div class="play-hand" id="play-hand">—</div>
+            <div class="play-stack" id="play-stack"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Action</div>
+            <div class="tr-actions" id="play-actions"></div>
+            <div class="play-feedback" id="play-feedback"></div>
+          </div>
+          <button class="ghost-btn" id="play-explain">Explain this spot</button>
+        </div>
+      </div>
+      <div class="explain" id="explain" hidden></div>
+    </div>
+  </section>
+
+  <!-- ============================== LEAK FINDER ========================== -->
+  <section class="screen" id="screen-leaks" hidden>
+    <div class="screen-inner">
+      <div class="screen-head">
+        <div>
+          <h1>Leak Finder</h1>
+          <p class="sub">Built from your own trainer and drill history — stored only in this browser.</p>
+        </div>
+        <div class="filters">
+          <button class="ghost-btn" id="leaks-clear">Clear history</button>
+        </div>
+      </div>
+      <div class="leaks" id="leaks"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>pGTO · offline · data stays in your browser</span>
+    <span id="foot-right"></span>
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip" hidden></div>
+<div class="modal-back" id="modal-back" hidden>
+  <div class="modal" id="modal"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/poker.js"></script>
+<script src="js/data/equity-random.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/equity.js"></script>
+<script src="js/store.js"></script>
+<script src="js/model.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/views/library.js"></script>
+<script src="js/views/strategy.js"></script>
+<script src="js/views/trainer.js"></script>
+<script src="js/views/drills.js"></script>
+<script src="js/views/play.js"></script>
+<script src="js/views/leaks.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

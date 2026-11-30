@@ -1,0 +1,15 @@
+{
+  "name": "pgto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline preflop range explorer, trainer and drills (8-max MTT)",
+  "scripts": {
+    "test": "node tests/run.js",
+    "serve": "node tools/serve.js"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.0",
+    "jsdom": "^31.0.1",
+    "puppeteer-core": "^25.19.0"
+  }
+}

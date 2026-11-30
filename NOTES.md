@@ -1,0 +1,197 @@
+# pGTO — technical notes
+
+Everything here is about *how the numbers are made*, so the tool never pretends to be a solver
+when it isn't.
+
+---
+
+## 1. Game & spot model
+
+Game id: `MTT-8Max-12.5-40`
+
+```
+ante 0.125bb x 8 = 1.0bb, SB 0.5, BB 1.0  →  starting pot 2.5bb
+seats: UTG, UTG+1, LJ, HJ, CO, BTN, SB (39.5bb), BB (39bb), everyone else 40bb
+open size: 2.2bb (3.5bb from SB), 3-bet: 3x in position / 4x out of position, 4-bet: 2.3x
+```
+
+A **spot** is a decision node keyed by *state*, not by a literal action history: `vs:UTG:BTN` is the
+same node whether UTG+1 or LJ or CO did the folding, and it is never duplicated.
+
+Node ids
+
+| id | meaning | source |
+|---|---|---|
+| `RFI:<pos>` | first in, everyone folded | authored |
+| `vs:<opener>:<pos>` | `<pos>` faces `<opener>`'s open, everyone between folded | modeled |
+| `vs3:<opener>` | `<opener>` faces a 3-bet from the seat directly behind | modeled |
+| `vsl:SB` | BB faces an SB limp | modeled |
+
+Each node carries `pot`, `toCall`, `heroPaid`, `actions[{id,label,to}]`, `history[]`,
+`strat{hand:{action:weight}}` and a `source` flag.
+
+Action ids: `f` fold, `c` call, `r` raise, `x` check.
+
+### Percentages
+
+All frequencies are **combos-weighted**: `Σ combos(hand) · weight / 1326`. That is why a range of
+"all pairs + AKo" is 5.7% and not "how many cells are red".
+
+---
+
+## 2. How the ranges are built (`js/charts.js`)
+
+### Authored opens
+
+Hands are grouped into six tiers (T1 strongest … T6 the rest). A spec assigns a weight per tier
+and the weight can fade linearly across the tier:
+
+```js
+UTG: { T1: 1, T2: 1, T3: 1, T4: [1, 0.12] }   // T4 fades from 100% to 12% across the tier
+```
+
+T6 is ordered by `powerScore` so a fade into it opens the best trash first. Fold is the remainder,
+so every hand always sums to 1. That is what produces the soft, partially-mixed edges you see in
+the grid instead of a hard diagonal.
+
+Resulting open frequencies: UTG 16.5%, UTG+1 17.6%, LJ 19.1%, HJ 23.3%, CO 26.2%, BTN 42.1%,
+SB 38.3% + 10.3% limp.
+
+### Modeled defence / 3-bet / 4-bet
+
+```
+score(hand) = equity_vs_random   (precomputed table, js/data/equity-random.js)
+            + 0.075 if pair
+            + 0.035 if suited
+            + connectedness bonus (0.022 / 0.012 / 0.005 by gap)
+            + 0.02 if ace, + 0.012 for wheel aces
+```
+
+`selectByScore(targetPct, scoreFn, band)` sorts by that score and assigns weight
+`clamp((target − cumulative) / band, 0, 1)`, so the last `band` of combos mixes instead of
+snapping. A small explicit bluff list (`THREEBET_BLUFFS`: A5s–A2s, K9s, K8s, QTs, JTs, T9s, 98s,
+87s, ATo, AJo, KQo) is added on top of the value 3-bets.
+
+This gives realistic shapes and plausible frequencies, but it is **not** an equilibrium: no
+blocker effects, no node locking, no multiway. The UI badges these spots as `Modeled`.
+
+---
+
+## 3. Equity engine (`js/equity.js` + `js/poker.js`)
+
+* Cards: `id = rank*4 + suit`, rank 2..14.
+* Evaluator: single-pass 7-card evaluator. Flush/straight-flush via per-suit rank masks,
+  rank groups via a 13-slot counter, score packed as
+  `category<<24 | k1<<20 | k2<<16 | k3<<12 | k4<<8 | k5<<4`.
+  Verified against a brute-force 21-combination reference over 20,000 random hands (0 mismatches).
+* Equity: Monte Carlo over board runouts; villain combos are filtered for card removal and sampled
+  by weight; xorshift32 RNG seeded per hand, so a spot always yields the same numbers.
+  ~550k samples/second on a laptop; 169 hands × 3,000 samples ≈ 0.7 s, chunked with
+  `setTimeout` so the UI stays responsive (no Web Workers → works from `file://`).
+
+Sanity values: AA vs random 85.1%, 72o 34.7%, AA vs KK 83.0%, AKs vs 22 49.5%.
+
+---
+
+## 4. EV model (`Model.evForAction`)
+
+```
+EV(fold)  = 0                                     (sunk chips ignored)
+EV(check) = eq · real · pot
+EV(call)  = eq · real · (pot + toCall) − toCall
+EV(raise) = f · pot + (1−f) · (eq_called · real · potIfCalled − invest)
+
+potIfCalled = pot + 2·R − (2·heroPaid + toCall)
+invest      = R − heroPaid
+R           = hero's total contribution after the raise
+f           = fold equity (⚙, default 55%)
+real        = equity realisation: 0.95 in position / 0.86 out of position (⚙)
+eq_called   = equity versus the top (1−f) of villain's range by the same power score
+```
+
+Assumptions to keep in mind: no postflop betting, no multiway, villain never re-raises.
+It is a teaching model — good for comparing actions, not for quoting EV numbers.
+
+`Strategy + EV` shows the EV the chart *gives up* by mixing:
+`bestActionEV − Σ mix(a)·EV(a)`. `EV` shows `bestActionEV`.
+
+---
+
+## 5. Importing real solver data
+
+The grid, trainer, drills and explanations all read from `Model.stratOf(nodeId)`, which returns
+`Store.override(nodeId)` when present, otherwise the generated chart. So **any** node can be
+replaced at runtime, per browser, with zero code changes:
+
+**In the app:** Strategy → `⇩ Import` → paste JSON:
+
+```json
+{
+  "AA":   { "r": 1 },
+  "AKs":  { "r": 0.7, "c": 0.3 },
+  "ATo":  { "f": 1 }
+}
+```
+
+Weights 0–1, normalised per hand; omitted actions count as fold. Long form (`fold`/`call`/`raise`)
+is accepted too.
+
+**From a script** (e.g. a PioSOLVER / TexasSolver post-processing step producing JSON per node):
+
+```js
+// in the browser console, or a bundled .js file loaded after charts.js
+Store.setOverride('vs:UTG:BTN', {
+  AA: { r: 1 }, KK: { r: 0.85, c: 0.15 }, A5s: { r: 0.5, c: 0.5 }, /* … */
+});
+Model.invalidate();      // drop cached equities
+ViewStrategy.refresh();
+```
+
+To make it permanent for everyone, write the same map into
+`Charts.GAME.nodes['vs:UTG:BTN'].strat` **before** the first render (e.g. a `js/data/mysolver.js`
+loaded after `charts.js`) and set `source: 'solver'` on the node.
+
+Hand classes are the usual 169 (`AA`, `AKs`, `AKo`, …, `32o`); use `PokerCore.HAND_CLASSES` to
+validate a file.
+
+---
+
+## 6. Adding depth / game presets
+
+`buildGame()` in `js/charts.js` is a pure function of the constants at the top of the file
+(`ANTE`, `POSITIONS`, sizes, `RFI_SPEC`, `DEF`). To add a 25bb push/fold game, copy the file's
+`buildGame` pattern, change `effStack`/sizes and register the result as another entry in
+`Charts.GAMES`; the UI currently reads `Charts.GAME` for the single shipped game.
+
+---
+
+## 7. Persistence
+
+`localStorage['pgto.state.v1']` — one JSON blob:
+
+```js
+{ version, settings{…}, overrides{nodeId:{hand:{action:weight}}}, log[], drills[], play[] }
+```
+
+`log` entries: `{nodeId, hand, action, mix, ok, agree, ts}` — this is what the Leak Finder reads.
+Storage failure (private mode, blocked cookies) falls back to memory and the footer says so.
+
+---
+
+## 8. Test suite
+
+```bash
+npm test          # tests/run.js  (jsdom boots the real index.html)
+node tests/test_core.js      # evaluator vs brute force + range parser
+node tests/bench_equity.js   # speed + known equity values
+node tests/dump_spots.js     # print every spot's frequencies
+```
+
+---
+
+## 9. Known gaps
+
+* postflop, multiway, bet-size optimisation: out of scope (needs a real solver)
+* suit-specific (combo-level) mixing: not modelled — all four combos show the hand's mix
+* depth presets: only 40bb
+* no equity-graph / runout view (that is a postflop feature)
