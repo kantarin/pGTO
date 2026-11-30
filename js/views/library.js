@@ -53,7 +53,8 @@
     });
 
     $('#lib-sub').textContent = list.length + ' spots · ' + M.GAME.name + ' · ' +
-      M.GAME.effStack + 'bb · ' + (M.GAME.ante * 100).toFixed(1) + '% ante';
+      M.GAME.effStack + 'bb · ' +
+      (M.GAME.ante > 0 ? (M.GAME.ante * 100).toFixed(1) + '% ante' : 'no ante');
 
     let html = '';
     for (const id of list) {

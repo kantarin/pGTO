@@ -60,6 +60,8 @@
   }
 
   function renderSeats(node) {
+    const seatsEl = $('#seats');
+    seatsEl.style.setProperty('--seats', String(C.POSITIONS.length));
     const st = seatStatus(node);
     const stacks = S.settings().showStacks !== false;
     let html = '';
@@ -202,7 +204,7 @@
 
     $('#btn-edit-range').textContent = state.editing ? '✓ Done editing' : '✎ Edit this range';
     $('#btn-edit-range').classList.toggle('primary-btn', state.editing);
-    $('#btn-reset-range').hidden = !S.hasOverride(node.id);
+    $('#btn-reset-range').hidden = !S.hasOverride(M.key(node.id));
   }
 
   /* ----------------------------------------------------------------- matrix */
@@ -275,7 +277,7 @@
         s[other] = rest;
       }
       strat[hand] = s;
-      S.setOverride(node.id, strat);
+      S.setOverride(M.key(node.id), strat);
       M.invalidate();
       state.eq = null; state.eqCalled = null; state.evRows = null;
       state.hand = hand;
@@ -326,9 +328,9 @@
       const nid = 'RFI:' + pos.id;
       if (!M.GAME.nodes[nid]) continue;
       const r = M.rangeMix(nid);
-      const raise = (r.mix.r || 0) + (r.mix.c || 0);
-      openRows += '<tr><td class="name">' + pos.id + '</td><td>' + UI.pct(raise) + '</td><td>' +
-        UI.pct(r.mix.c || 0) + '</td></tr>';
+      const isLimpSpot = r.mix.c != null && nid === 'RFI:SB' && r.mix.c > 0;
+      openRows += '<tr><td class="name">' + pos.id + '</td><td>' + UI.pct(r.mix.r || 0) + '</td><td>' +
+        (isLimpSpot ? UI.pct(r.mix.c || 0) : '—') + '</td></tr>';
     }
 
     el.innerHTML =
@@ -339,7 +341,7 @@
       '<div style="margin-top:10px;font-size:11.5px;color:#6c7885">' +
       'Villain: ' + esc(M.villainLabel(node.id)) + ' · pot ' + node.pot.toFixed(2) + 'bb' +
       (node.toCall ? ' · ' + node.toCall.toFixed(1) + 'bb to call' : '') + '</div></div>' +
-      '<div class="panel"><div class="panel-title">Open frequency by seat (40bb)</div>' +
+      '<div class="panel"><div class="panel-title">Open frequency by seat (' + M.GAME.effStack + 'bb)</div>' +
       '<table class="tbl"><tr><th>Seat</th><th>Open</th><th>Limp</th></tr>' + openRows + '</table>' +
       '<div id="agg-eq" style="margin-top:10px;font-size:11.5px;color:#6c7885">Computing range equity…</div></div>' +
       '</div>';
@@ -431,9 +433,18 @@
   }
 
   function open(nodeId) {
-    if (!M.GAME.nodes[nodeId]) { UI.toast('No data for ' + nodeId); return; }
+    if (!M.GAME.nodes[nodeId]) {
+      // a link may point at a spot that belongs to the other game — follow it there
+      const other = C.games.filter((g) => g.nodes[nodeId])[0];
+      if (!other) { UI.toast('No data for ' + nodeId); return; }
+      switchGame(other.id, nodeId);
+      return;
+    }
     state.nodeId = nodeId;
     S.setSetting('lastNode', nodeId);
+    const map = Object.assign({}, S.settings().lastNodeByGame || {});
+    map[C.gameId()] = nodeId;
+    S.setSetting('lastNodeByGame', map);
     state.eq = null; state.eqCalled = null; state.evRows = null; state.agg = null;
     state.editing = false;
     refresh();
@@ -449,19 +460,78 @@
     ensureData(mode, renderMatrixView);
   }
 
+  function renderGameCard() {
+    const g = M.GAME;
+    $('#gc-type').textContent = g.types[0];
+    $('#gc-size').textContent = g.types[1] || '';
+    $('#gc-stack').textContent = g.effStack;
+    $('#gc-ante').textContent = g.ante > 0 ? (g.ante * 100).toFixed(1) + '% ante' : 'no ante';
+    $('#btn-stacks').textContent = (S.settings().showStacks === false ? 'Show' : 'Hide') + ' stacks';
+  }
+
+  function gamePicker() {
+    const rows = C.games.map((g) => {
+      const activeCls = g.id === C.gameId() ? ' style="border-color:#3ddc84;box-shadow:0 0 0 1px rgba(61,220,132,.25)"' : '';
+      const nodes = Object.keys(g.nodes).length;
+      return '<div class="game-opt" data-g="' + g.id + '"' + activeCls + '>' +
+        '<div class="game-opt-top"><b>' + UI.esc(g.name) + '</b><span class="muted">' +
+        g.effStack + 'bb · ' + (g.ante > 0 ? (g.ante * 100).toFixed(1) + '% ante' : 'no ante') + ' · ' +
+        g.positions.length + '-max</span></div>' +
+        '<div class="game-opt-sub">' + UI.esc(g.note || '') + '</div>' +
+        '<div class="game-opt-foot">' + nodes + ' spots · start pot ' + g.startPot.toFixed(1) + 'bb · ' +
+        (g.id === C.gameId() ? 'current' : 'switch →') + '</div>' +
+        '</div>';
+    }).join('');
+
+    UI.modal('<h2>Game</h2><p>Each game has its own complete spot tree, its own ranges and its own saved edits.</p>' +
+      '<div class="game-list">' + rows + '</div>' +
+      '<div class="row"><button class="ghost-btn" data-close>Close</button></div>',
+      {
+        onMount: (el) => {
+          el.querySelectorAll('.game-opt').forEach((opt) => {
+            opt.onclick = () => switchGame(opt.getAttribute('data-g'));
+          });
+        },
+      });
+  }
+
+  function switchGame(id, toNode) {
+    const changed = C.setGame(id);
+    if (!changed) { UI.toast('Unknown game'); return; }
+    S.setSetting('gameId', id);
+    M.invalidate();
+    state.eq = null; state.eqCalled = null; state.evRows = null;
+    state.editing = false;
+    state.mode = 'strategy';
+    UI.$$('#mtabs button').forEach((b) => b.classList.toggle('on', b.getAttribute('data-mode') === 'strategy'));
+    const map = S.settings().lastNodeByGame || {};
+    const first = 'RFI:' + C.POSITIONS[0].id;
+    state.nodeId = toNode && M.GAME.nodes[toNode] ? toNode
+      : (map[id] && M.GAME.nodes[map[id]]) ? map[id] : first;
+    renderGameCard();
+    UI.closeModal();
+    refresh();
+    if (global.App) {
+      global.App.go('strategy', state.nodeId);
+      global.App.refreshHeader();
+    }
+    UI.toast('Switched to ' + M.GAME.name + ' · ' + M.GAME.effStack + 'bb');
+  }
+
   function mount() {
-    // game card
-    $('#gc-type').textContent = 'MTT';
-    $('#gc-size').textContent = M.GAME.types[1] || '8Max';
-    $('#gc-stack').textContent = M.GAME.effStack;
-    $('#gc-ante').textContent = (M.GAME.ante * 100).toFixed(1) + '% ante';
+    renderGameCard();
+    $('#btn-game').onclick = gamePicker;
+    $('.game-card').onclick = (e) => {
+      if (e.target.closest('#btn-stacks') || e.target.closest('#btn-game')) return;
+      gamePicker();
+    };
     $('#btn-stacks').onclick = () => {
       const s = S.settings();
       S.setSetting('showStacks', s.showStacks === false);
-      $('#btn-stacks').textContent = (S.settings().showStacks === false ? 'Show' : 'Hide') + ' stacks';
+      renderGameCard();
       renderSeats(M.node(state.nodeId));
     };
-    $('#btn-stacks').textContent = (S.settings().showStacks === false ? 'Show' : 'Hide') + ' stacks';
+    renderGameCard();
 
     UI.$$('#mtabs button').forEach((b) => {
       b.onclick = () => setMode(b.getAttribute('data-mode'));
@@ -477,7 +547,7 @@
       renderActionPaint();
     };
     $('#btn-reset-range').onclick = () => {
-      S.clearOverride(state.nodeId);
+      S.clearOverride(M.key(state.nodeId));
       M.invalidate();
       state.eq = null; state.eqCalled = null; state.evRows = null;
       refresh();
@@ -524,7 +594,7 @@
                   if (sum > 0) strat[h] = s;
                 }
                 if (!Object.keys(strat).length) throw new Error('no hands in that JSON');
-                S.setOverride(nid, strat);
+                S.setOverride(M.key(nid), strat);
                 M.invalidate();
                 state.eq = null; state.eqCalled = null; state.evRows = null;
                 UI.closeModal();
@@ -546,8 +616,10 @@
     });
 
     document.addEventListener('keydown', onKey);
-    const last = S.settings().lastNode;
-    state.nodeId = M.GAME.nodes[last] ? last : 'RFI:UTG';
+    const st0 = S.settings();
+    const map0 = st0.lastNodeByGame || {};
+    const last = map0[C.gameId()] || (typeof st0.lastNode === 'string' ? st0.lastNode : null);
+    state.nodeId = (last && M.GAME.nodes[last]) ? last : 'RFI:' + C.POSITIONS[0].id;
     state.hand = 'AKs';
     refresh();
   }
@@ -594,7 +666,7 @@
   }
 
   global.ViewStrategy = {
-    mount, open, refresh, setMode,
+    mount, open, refresh, setMode, switchGame, gamePicker, renderGameCard,
     state,
     currentNode: () => state.nodeId,
   };

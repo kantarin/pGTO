@@ -7,13 +7,23 @@ when it isn't.
 
 ## 1. Game & spot model
 
-Game id: `MTT-8Max-12.5-40`
+Two games live side by side in `GAME_DEFS` (`js/charts.js`). Each one is a full, independent
+configuration: seats, stack, ante, open/3-bet sizing, range tables, EV assumptions and its own
+spot tree built by `buildGame(def)`.
 
-```
-ante 0.125bb x 8 = 1.0bb, SB 0.5, BB 1.0  →  starting pot 2.5bb
-seats: UTG, UTG+1, LJ, HJ, CO, BTN, SB (39.5bb), BB (39bb), everyone else 40bb
-open size: 2.2bb (3.5bb from SB), 3-bet: 3x in position / 4x out of position, 4-bet: 2.3x
-```
+| id | game | stack | ante | start pot | open (SB) | seats |
+|---|---|---|---|---|---|---|
+| `NLHE-6Max-100` *(default)* | Cash 6-max | 100bb | none | 1.5bb | 2.5 (3.0) | UTG, HJ, CO, BTN, SB 99.5, BB 99 |
+| `MTT-8Max-12.5-40` | MTT 8-max | 40bb | 12.5% (0.125×8) | 2.5bb | 2.2 (3.5) | UTG, UTG+1, LJ, HJ, CO, BTN, SB 39.5, BB 39 |
+
+Common rules: 3-bet 3x in position / 4x out of position, 4-bet 2.3x.
+
+Spot counts: cash **25** (5 opens + 15 facing an open + 4 facing a 3-bet + 1 BB vs limp),
+MTT **42** (7 + 28 + 6 + 1).
+
+Adding a third game means adding one `GAME_DEFS` entry — nothing else in the app hard-codes a game
+(`Model` resolves nodes through `Charts.GAME`, permissions are stored per game as
+`gameId|nodeId`, and the strategy view re-renders the seat row from `C.POSITIONS.length`).
 
 A **spot** is a decision node keyed by *state*, not by a literal action history: `vs:UTG:BTN` is the
 same node whether UTG+1 or LJ or CO did the folding, and it is never duplicated.
@@ -54,8 +64,12 @@ T6 is ordered by `powerScore` so a fade into it opens the best trash first. Fold
 so every hand always sums to 1. That is what produces the soft, partially-mixed edges you see in
 the grid instead of a hard diagonal.
 
-Resulting open frequencies: UTG 16.5%, UTG+1 17.6%, LJ 19.1%, HJ 23.3%, CO 26.2%, BTN 42.1%,
-SB 38.3% + 10.3% limp.
+Cash 6-max 100bb: UTG 16.9%, HJ 20.8%, CO 25.7%, BTN 43.5%, SB 38.9% + 18.0% limp.
+MTT 8-max 40bb: UTG 16.5%, UTG+1 17.6%, LJ 19.1%, HJ 23.3%, CO 26.2%, BTN 42.1%, SB 38.2% + 12.2% limp.
+
+The two sets of tables are written separately (`rfi` per game), because the same hand is not opened
+from the same seat at 40bb with an ante and at 100bb with none: the ante pulls opens wider and
+slightly more suited/connected, the deeper stack tightens the early seats.
 
 ### Modeled defence / 3-bet / 4-bet
 
@@ -74,6 +88,11 @@ snapping. A small explicit bluff list (`THREEBET_BLUFFS`: A5s–A2s, K9s, K8s, Q
 
 This gives realistic shapes and plausible frequencies, but it is **not** an equilibrium: no
 blocker effects, no node locking, no multiway. The UI badges these spots as `Modeled`.
+
+The per-game EV assumptions (`ev` on each def) drive the EV tab: `rfiFold` (chance the open takes
+it down, by seat), `posReal` (equity realisation by seat) and `tax` (rake/postflop tax on the pot).
+Cash is the deeper, rake-taxed game, so it uses a higher tax (0.11 / 0.09 / 0.05) and a lower
+realisation for early seats than the MTT set.
 
 ---
 

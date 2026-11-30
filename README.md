@@ -1,6 +1,9 @@
 # pGTO — offline preflop explorer + trainer
 
-เครื่องมือดูเรนจ์และฝึก preflop แบบ **ออฟไลน์ 100%** สำหรับ MTT 8-max (40bb, ante 12.5%)
+เครื่องมือดูเรนจ์และฝึก preflop แบบ **ออฟไลน์ 100%** — มีสองเกมให้เลือก
+
+* **Cash 6-max · 100bb · ไม่มี ante** (ค่าเริ่มต้น)
+* **MTT 8-max · 40bb · ante 12.5%**
 ทำหน้าตาและฟีเจอร์หลักตามสไตล์ Peak GTO แต่รันในเครื่องคุณเอง ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่มีเน็ต
 
 > ⚠️ นี่เป็น **เครื่องมือส่วนตัวเพื่อการศึกษา** ไม่ใช่ผลิตภัณฑ์เชิงพาณิชย์ และไม่ใช่ซอฟต์แวร์ solver
@@ -29,17 +32,24 @@ python3 -m http.server 8123
 
 | หน้า | ทำอะไรได้ |
 |---|---|
-| **Library** | ดูสปอตทั้ง 42 แบบ พร้อม thumbnail 13×13 ของเรนจ์ กดเข้าไปดูได้ทันที |
-| **Strategy** | หน้าหลัก: โต๊ะ 8 ที่นั่ง, pot/action bar, ตาราง 13×13, การ์ด combo, 5 โหมดดูข้อมูล, แก้เรนจ์ได้ |
+| **Library** | ดูสปอตทั้งหมดของเกมที่เลือก (cash 25 / MTT 42) พร้อม thumbnail 13×13 ของเรนจ์ กดเข้าไปดูได้ทันที |
+| **Strategy** | หน้าหลัก: โต๊ะ 6 หรือ 8 ที่นั่งตามเกม, pot/action bar, ตาราง 13×13, การ์ด combo, 5 โหมดดูข้อมูล, แก้เรนจ์ได้ |
 | **Trainer** | สุ่มสปอต + สุ่มมือ ให้เลือกแอ็กชัน แล้วตรวจกับ mix ของชาร์ต (มีคีย์ลัด) |
 | **Drills** | Range recall: ระบายเรนจ์จากความจำ แล้วได้คะแนน F1 / precision / recall |
 | **Play & Explain** | เล่นมือ preflop กับบอทที่เล่นตามชาร์ต แล้วอ่านคำอธิบายว่าทำไมแต่ละที่นั่งทำแบบนั้น |
 | **Leak Finder** | สรุปจุดอ่อนจากประวัติฝึกของคุณเอง (พับมากเกิน, เปิดมือที่ไม่ควรเปิด, สปอตที่แม่นน้อย ฯลฯ) |
 
+### สลับเกม
+
+การ์ดเกมมุมซ้ายบน → **⇄ Change game** เลือกเกมได้ทันที แต่ละเกมมี spot tree ของตัวเอง
+เรนจ์ที่แก้ของแต่ละเกมแยกกัน (คีย์เก็บเป็น `gameId|nodeId`) และจำสปอตล่าสุดของแต่ละเกมไว้
+เกมที่เลือกจะถูกจำไว้ เปิดใหม่ครั้งหน้าก็อยู่เกมเดิม
+
 ### ในหน้า Strategy
 
-* **โต๊ะ 8 ที่นั่ง** — กดที่นั่งที่มีประวัติเพื่อย้อนกลับไปจุดตัดสินใจของที่นั่งนั้น
+* **โต๊ะตามเกม** — 6 ที่นั่ง (cash) หรือ 8 ที่นั่ง (MTT) กดที่นั่งที่มีประวัติเพื่อย้อนกลับไปจุดตัดสินใจของที่นั่งนั้น
 * **แถบ mix** — ความถี่ระดับเรนจ์ (ถ่วงน้ำหนักด้วย combos) กดแถบเพื่อเดินไปตาม tree
+  (ขนาด open/3-bet เปลี่ยนตามเกม: cash 2.5bb, MTT 2.2bb)
 * **ตาราง 13×13** — สีแดง = raise, เขียว = call, ฟ้า = fold, เทา = check
 * **โหมดตาราง**
   * `Strategy` — สีตาม mix
@@ -69,7 +79,7 @@ python3 -m http.server 8123
 
 | ป้าย | ความหมาย |
 |---|---|
-| 🟢 **Authored chart** | เรนจ์เปิด (RFI) ของทั้ง 7 ตำแหน่ง เขียนมือต่อมือสำหรับ 8-max / 40bb / ante 12.5% |
+| 🟢 **Authored chart** | เรนจ์เปิด (RFI) ของทุกตำแหน่ง เขียนมือต่อมือแยกตามเกม: cash 6-max 100bb และ MTT 8-max 40bb |
 | 🟡 **Modeled** | สปอตป้องกันการ raise, 3-bet, 4-bet, BB vs limp — สร้างจากเรนจ์เปิดด้วยโมเดล equity + playability |
 | 🔵 **Your edit** | คุณแก้เองในตาราง (เก็บในเครื่อง) |
 
@@ -100,7 +110,7 @@ index.html              shell + ทุกหน้าจอ
 css/app.css             ธีมมืดทั้งหมด
 js/poker.js             ไพ่, 169 hand classes, 7-card evaluator, ตัวแปลง range
 js/equity.js            Monte Carlo equity engine (ไม่ใช้ Web Worker → เปิดจาก file:// ได้)
-js/charts.js            โมเดลเรนจ์ + สร้าง spot tree 42 โหนด
+js/charts.js            นิยามเกม (GAME_DEFS) + โมเดลเรนจ์ + สร้าง spot tree ของแต่ละเกม
 js/data/equity-random.js  ตาราง equity vs random (สร้างด้วย tools/gen_equity_table.js)
 js/model.js             query เรนจ์, navigation, EV model, cache
 js/store.js             localStorage (เรนจ์ที่แก้, ประวัติ, ค่าตั้ง, backup)
@@ -125,21 +135,25 @@ npm test
 
 * ไม่มี postflop — จบมือเมื่อ action preflop ปิด
 * ไม่มี multiway pot (โหนดคิดแบบผู้เล่นคนเดียวเจอ opener)
-* ยังมีเกมเดียว: MTT 8-max / 40bb / ante 12.5%
+* มีสองเกมตายตัว: cash 6-max 100bb และ MTT 8-max 40bb (เพิ่มเกมใหม่ = เพิ่ม entry ใน `GAME_DEFS`)
+* ยังไม่มี depth อื่น (15/25/60bb) และยังไม่มี HU / 9-max
 * สีของ combo ทั้ง 4 ไม่ต่างกัน (เพราะใช้เรนจ์ระดับ "มือ" ไม่ใช่ระดับ "ดอก")
 * ไม่มี solver ในตัว — ใส่ข้อมูลจริงผ่าน Import
 
-Roadmap ที่ทำต่อได้ง่าย: เพิ่ม depth 15/25/60/100bb,เพิ่มเกม 6-max, import ทั้งไฟล์,
+Roadmap ที่ทำต่อได้ง่าย: เพิ่ม depth อื่น ๆ (25/60bb) และ 9-max, import ทั้งไฟล์,
 export ชาร์ตเป็นรูป, ซิงก์ผ่านไฟล์ backup
 
 ---
 
 ## English summary
 
-**pGTO** is a self-contained, offline preflop range explorer and trainer for 8-max MTTs
-(40bb, 12.5% ante). Open `index.html` directly — no build step, no dependencies, no network calls.
+**pGTO** is a self-contained, offline preflop range explorer and trainer with two games:
+**cash 6-max 100bb (no ante)** and **MTT 8-max 40bb (12.5% ante)**. Open `index.html` directly —
+no build step, no dependencies, no network calls. Switch games from the card in the top-left;
+each game keeps its own range edits, last spot and history.
 
-It ships a trainable spot tree (42 nodes: opens, facing opens, facing 3-bets, BB vs limp), a real
+Each game ships a trainable spot tree (cash 25 / MTT 42 nodes: opens, facing opens, facing 3-bets,
+BB vs limp), a real
 Monte Carlo equity engine (correct 7-card evaluator), a documented EV model with adjustable
 assumptions, an in-grid range editor with local persistence, JSON import for solver output,
 plus a trainer, range-recall drills, a play-and-explain mode and a leak finder built from your

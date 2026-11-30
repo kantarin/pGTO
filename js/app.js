@@ -44,14 +44,14 @@
     showScreen(name);
     mountView(name);
     if (name === 'strategy') {
-      if (arg && M.GAME.nodes[arg]) global.ViewStrategy.open(arg);
+      if (arg) global.ViewStrategy.open(arg);
       else global.ViewStrategy.refresh();
     }
     if (name === 'library') global.ViewLibrary.render();
     if (name === 'leaks') global.ViewLeaks.render();
-    if (name === 'trainer') global.ViewTrainer.state.active ? null : null;
-    if (name === 'play') global.ViewPlay.deal ? null : null;
-    if (name === 'drills') global.ViewDrills.newDrill(true);
+    if (name === 'trainer' && global.ViewTrainer.onShow) global.ViewTrainer.onShow();
+    if (name === 'drills' && global.ViewDrills.onShow) global.ViewDrills.onShow();
+    if (name === 'play' && global.ViewPlay.onShow) global.ViewPlay.onShow();
     refreshHeader();
   }
 
@@ -68,7 +68,7 @@
     $('#hdr-acc').textContent = st.accuracy == null ? '—' : Math.round(st.accuracy * 100) + '%';
     const dr = (S.state().drills || []);
     const avgF1 = dr.length ? Math.round((dr.reduce((s, d) => s + d.f1, 0) / dr.length) * 100) : null;
-    $('#foot-right').textContent = st.total + ' hands trained' + (avgF1 != null ? ' · drill F1 ' + avgF1 + '%' : '') +
+    $('#foot-right').textContent = M.GAME.name + ' · ' + M.GAME.effStack + 'bb · ' + st.total + ' hands trained' + (avgF1 != null ? ' · drill F1 ' + avgF1 + '%' : '') +
       ' · ' + (S.canPersist() ? 'saved locally' : 'memory only (storage blocked)');
   }
 
@@ -144,11 +144,13 @@
   function openHelp() {
     UI.modal(
       '<h2>About this build</h2>' +
-      '<p><b>pGTO</b> is a private, offline preflop explorer + trainer for 8-max MTTs, inspired by the layout of Peak GTO. ' +
+      '<p><b>pGTO</b> is a private, offline preflop explorer + trainer, inspired by the layout of Peak GTO. ' +
       'It opens straight from disk and never talks to a server.</p>' +
+      '<p>Two games ship with it: <b>cash 6-max, 100bb, no ante</b> (default) and <b>MTT 8-max, 40bb, 12.5% ante</b>. ' +
+      'Switch with <b>⇄ Change game</b> on the left; each game keeps its own spot tree, its own saved edits and its own last-opened spot.</p>' +
       '<h2 style="margin-top:16px">Where the ranges come from</h2>' +
       '<p>Every spot carries a badge:</p>' +
-      '<p><span class="badge authored">Authored chart</span> — open (RFI) ranges written by hand for this build (8-max, 40bb, 12.5% ante).</p>' +
+      '<p><span class="badge authored">Authored chart</span> — open (RFI) ranges written by hand for this build (one set per game: cash 6-max 100bb and MTT 8-max 40bb).</p>' +
       '<p><span class="badge modeled">Modeled</span> — defence / 3-bet / 4-bet spots generated from the authored opens with an equity + playability model. ' +
       'They are shaped correctly but they are <b>not</b> solver output.</p>' +
       '<p><span class="badge user">Your edit</span> — you changed the range in the grid; it is saved locally and overrides the source.</p>' +
@@ -164,6 +166,10 @@
 
   /* -------------------------------------------------------------------- boot */
   function boot() {
+    // restore the last game before any view mounts
+    const savedGame = S.settings().gameId;
+    if (savedGame && global.Charts.game(savedGame)) global.Charts.setGame(savedGame);
+
     UI.$$('#nav .navbtn').forEach((b) => {
       b.onclick = () => go(b.getAttribute('data-route'));
     });

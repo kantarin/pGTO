@@ -48,23 +48,23 @@
     // worst spots
     const bySpot = {};
     for (const e of log) {
-      const k = e.nodeId;
-      if (!bySpot[k]) bySpot[k] = { n: 0, ok: 0, agree: 0 };
+      const k = e.game + '|' + e.nodeId;
+      if (!bySpot[k]) bySpot[k] = { n: 0, ok: 0, agree: 0, id: e.nodeId, game: e.game, title: e.title };
       bySpot[k].n++;
       if (e.ok) bySpot[k].ok++;
       bySpot[k].agree += e.agree || 0;
     }
     const worst = Object.entries(bySpot)
       .filter(([, v]) => v.n >= 4)
-      .map(([k, v]) => ({ k, acc: v.ok / v.n, n: v.n }))
+      .map(([k, v]) => ({ k, acc: v.ok / v.n, n: v.n, v }))
       .sort((a, b) => a.acc - b.acc)
       .slice(0, 3);
     for (const w of worst) {
       if (w.acc > 0.85) continue;
+      const gname = (M.GAME && M.GAME.id === w.v.game) ? '' : (w.v.game || '') + ' · ';
       leaks.push({
-        title: 'Weakest spot: ' + M.node(w.k).title,
-        detail: pctOf(w.acc) + ' accuracy over ' + w.n + ' hands. Use Strategy → ' + M.node(w.k).hero +
-          ' and then run Drills on this spot to rebuild the picture.',
+        title: 'Weakest spot: ' + gname + (w.v.title || w.v.id),
+        detail: pctOf(w.acc) + ' accuracy over ' + w.n + ' hands. Open it in Strategy, then run Drills on this spot to rebuild the picture.',
         weight: (1 - w.acc) * 10,
       });
     }
@@ -92,7 +92,7 @@
       const weakest = drills.slice().sort((a, b) => a.f1 - b.f1)[0];
       leaks.push({
         title: 'Range recall: F1 ' + pctOf(avg) + ' on average',
-        detail: drills.length + ' drills. Hardest: ' + M.node(weakest.nodeId).title + ' (' + pctOf(weakest.f1) +
+        detail: drills.length + ' drills. Hardest: ' + (weakest.title || weakest.nodeId) + ' (' + pctOf(weakest.f1) +
           '). Recall errors mean you know the shape of the range but not its edges.',
         weight: 3,
       });
@@ -140,7 +140,7 @@
     const rows = Object.entries(a.bySpot)
       .sort((x, y) => y[1].n - x[1].n)
       .slice(0, 12)
-      .map(([k, v]) => '<tr><td class="name">' + UI.esc(M.node(k).title) + '</td><td>' + v.n + '</td><td>' +
+      .map(([k, v]) => '<tr><td class="name">' + UI.esc(v.title || v.id) + '</td><td>' + v.n + '</td><td>' +
         Math.round((v.ok / v.n) * 100) + '%</td><td>' + Math.round((v.agree / v.n) * 100) + '%</td></tr>')
       .join('');
 

@@ -44,12 +44,15 @@
   function render() {
     const node = M.node(state.nodeId);
     const label = M.actionLabel(state.nodeId, state.action);
+    const verb = M.ACTION_NAME[state.action] || label;
+    const size = label.replace(verb, '').trim();
     const rm = M.rangeMix(state.nodeId);
 
     $('#drill-prompt').innerHTML = state.checked
       ? '<b>Result</b> — green: you got it, red: missed, amber: extra.'
-      : 'Paint the <b>' + UI.esc(label) + '</b> range for <b>' + UI.esc(node.title) +
-        '</b>. Click every hand that ' + UI.esc(label.toLowerCase()) + 's at least half the time.' +
+      : 'Paint the <b>' + UI.esc(verb) + '</b> range for <b>' + UI.esc(node.title) + '</b>' +
+        (size ? ' <span class="muted">(' + UI.esc(verb.toLowerCase()) + ' to ' + UI.esc(size) + 'bb)</span>' : '') +
+        '. Click every hand that ' + UI.esc(verb.toLowerCase()) + 's at least half the time.' +
         ' <span class="muted">(chart: ' + UI.pct(rm.mix[state.action] || 0) + ')</span>';
 
     UI.renderMatrix($('#drill-matrix'), {
@@ -128,7 +131,10 @@
       'F1 ' + Math.round(f1 * 100) + '%</b> · precision ' + Math.round(precision * 100) + '% · recall ' +
       Math.round(recall * 100) + '% · chart range ' + UI.pct(tc / C.TOTAL_COMBOS) + ' (' + tc + ' combos), you painted ' + fc;
 
-    S.logDrill({ nodeId: state.nodeId, action: state.action, f1, precision, recall, combos: tc });
+    S.logDrill({
+      game: M.gameId(), title: M.node(state.nodeId).title,
+      nodeId: state.nodeId, action: state.action, f1, precision, recall, combos: tc,
+    });
   }
 
   function mount() {
@@ -141,5 +147,17 @@
     newDrill(false);
   }
 
-  global.ViewDrills = { mount, newDrill };
+  let drillGame = null;
+  function onShow() {
+    const gid = M.gameId();
+    if (drillGame !== gid) {
+      drillGame = gid;
+      state.nodeId = null;
+      newDrill(false);
+    } else {
+      newDrill(true);
+    }
+  }
+
+  global.ViewDrills = { mount, newDrill, onShow };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,7 +13,9 @@
       realizationIp: 0.95,
       realizationOop: 0.86,
       showStacks: true,
-      lastNode: 'RFI:UTG',
+      gameId: 'NLHE-6Max-100',
+      lastNode: null,
+      lastNodeByGame: {},
     },
     overrides: {},   // nodeId -> {hand: {actionId: weight}}
     log: [],         // trainer attempts
@@ -34,6 +36,12 @@
         state = Object.assign(clone(defaults), parsed);
         state.settings = Object.assign(clone(defaults.settings), parsed.settings || {});
         state.overrides = parsed.overrides || {};
+        // v1 stored overrides without a game prefix — those belong to the MTT game
+        const fixed = {};
+        Object.keys(state.overrides).forEach((k) => {
+          fixed[k.indexOf('|') >= 0 ? k : 'MTT-8Max-12.5-40|' + k] = state.overrides[k];
+        });
+        state.overrides = fixed;
         state.log = parsed.log || [];
         state.drills = parsed.drills || [];
         state.play = parsed.play || [];

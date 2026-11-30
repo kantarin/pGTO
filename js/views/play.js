@@ -8,7 +8,7 @@
   const UI = global.UI;
   const $ = UI.$;
 
-  const POS = C.POSITIONS.map((p) => p.id);
+  function posList() { return C.POSITIONS.map((p) => p.id); }
 
   const st = {
     heroPos: null,
@@ -25,7 +25,7 @@
 
   function resetContrib() {
     const c = {};
-    POS.forEach((p) => { c[p] = C.ANTE; });
+    posList().forEach((p) => { c[p] = C.ANTE; });
     c.SB += 0.5;
     c.BB += 1;
     st.contrib = c;
@@ -40,7 +40,8 @@
     st.heroHand = null;
     st.heroCombo = null;
     st.nodeId = 'RFI:UTG';
-    st.heroPos = POS[Math.floor(Math.random() * POS.length)];
+    const seats = posList();
+    st.heroPos = seats[Math.floor(Math.random() * seats.length)];
     resetContrib();
     $('#explain').hidden = true;
     $('#play-feedback').innerHTML = '';
@@ -119,7 +120,12 @@
     st.waiting = false;
     render();
     $('#play-feedback').innerHTML = '<span class="muted">' + UI.esc(reason) + '</span>';
-    S.logPlay({ hero: st.heroPos, hand: st.heroHand, seq: st.seq.map((s) => s.pos + ':' + s.action) });
+    S.logPlay({
+      game: M.gameId(),
+      hero: st.heroPos,
+      hand: st.heroHand,
+      seq: st.seq.map((s) => s.pos + ':' + s.action),
+    });
     if (global.App) global.App.refreshHeader();
   }
 
@@ -137,7 +143,7 @@
 
   function render() {
     let html = '';
-    for (const pos of POS) {
+    for (const pos of posList()) {
       const { last } = seatInfo(pos);
       const isHero = pos === st.heroPos;
       const folded = last && last.action === 'f';
@@ -155,6 +161,7 @@
       else act = '<span class="a muted" style="opacity:.4">—</span>';
       html += '<div class="' + cls.join(' ') + '"><span class="pos">' + pos + '</span>' + hand + act + '</div>';
     }
+    $('#play-table').style.setProperty('--pseats', String(Math.ceil(posList().length / 2)));
     $('#play-table').innerHTML = html;
 
     if (st.heroCombo) {
@@ -238,5 +245,13 @@
     render();
   }
 
-  global.ViewPlay = { mount, deal, explain };
+  let playGame = null;
+  function onShow() {
+    if (playGame !== M.gameId()) {
+      playGame = M.gameId();
+      deal();
+    }
+  }
+
+  global.ViewPlay = { mount, deal, explain, onShow };
 })(typeof window !== 'undefined' ? window : globalThis);

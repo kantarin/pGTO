@@ -70,7 +70,7 @@
       '<span>' + q.hand + '</span>' +
       '<span>' + n.hero + ' · ' + n.pot.toFixed(2) + 'bb pot</span>' +
       (n.toCall ? '<span>' + n.toCall.toFixed(1) + 'bb to call</span>' : '<span>no bet yet</span>') +
-      '<span>40bb deep</span>';
+      '<span>' + M.GAME.effStack + 'bb deep</span>';
 
     let html = '';
     for (const a of n.actions) {
@@ -105,6 +105,7 @@
     }
 
     S.logAttempt({
+      game: M.gameId(), title: q.node.title,
       nodeId: q.nodeId, hand: q.hand, action, mix, ok,
       agree: Math.round(w * 100) / 100,
     });
@@ -161,6 +162,7 @@
 
   function mount() {
     buildPool();
+    state.poolGame = M.gameId();
     renderFilters();
     updateSide();
     $('#tr-start').onclick = () => startSession();
@@ -192,5 +194,17 @@
     updateSide();
   }
 
-  global.ViewTrainer = { mount, nextQuestion, state };
+  function onShow() {
+    const gid = M.gameId();
+    if (state.poolGame !== gid) {
+      // the game changed while we were away: rebuild the pool for the new spot tree
+      state.poolGame = gid;
+      buildPool();
+      renderFilters();
+      if (state.active) newQuestion();
+    }
+    updateSide();
+  }
+
+  global.ViewTrainer = { mount, onShow, nextQuestion, state };
 })(typeof window !== 'undefined' ? window : globalThis);

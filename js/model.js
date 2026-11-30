@@ -7,22 +7,27 @@
   const Store = global.Store;
   const EQ_RANDOM = global.PGTO_EQ_RANDOM || {};
 
-  const GAME = C.GAME;
   const ACTION_COLOR = { f: '#3b7ea8', c: '#2f8f52', r: '#d1464b', x: '#5d6f7c' };
   const ACTION_NAME = { f: 'Fold', c: 'Call', r: 'Raise', x: 'Check' };
 
   /* ------------------------------------------------------------------ nodes */
-  function node(id) { return GAME.nodes[id]; }
-  function nodeIds() { return Object.keys(GAME.nodes); }
-  function childIds() { return []; }
+  function node(id) { return C.GAME.nodes[id]; }
+  function nodeIds() { return Object.keys(C.GAME.nodes); }
+  function gameId() { return C.GAME.id; }
+  function nodeIn(gid, id) {
+    const g = C.game(gid) || C.GAME;
+    return g.nodes[id] || null;
+  }
+  // overrides are stored per game, so ids like "RFI:UTG" can coexist
+  function key(nodeId) { return C.GAME.id + '|' + nodeId; }
 
   /* --------------------------------------------------------------- strategy */
   function stratOf(nodeId) {
-    const o = Store.override(nodeId);
+    const o = Store.override(key(nodeId));
     return o || node(nodeId).strat;
   }
   function sourceOf(nodeId) {
-    return Store.hasOverride(nodeId) ? 'user' : node(nodeId).source;
+    return Store.hasOverride(key(nodeId)) ? 'user' : node(nodeId).source;
   }
   function mixOf(nodeId, hand) {
     const s = stratOf(nodeId)[hand] || {};
@@ -84,7 +89,7 @@
       const threebettor = n.history[n.history.length - 1].pos;
       const opener = n.hero;
       const prev = 'vs:' + opener + ':' + threebettor;
-      if (GAME.nodes[prev]) return shrink(rangeFor(prev, 'r'));
+      if (C.GAME.nodes[prev]) return shrink(rangeFor(prev, 'r'));
       return null;
     }
     if (n.kind === 'vsLimp') return shrink(rangeFor('RFI:SB', 'c'));
@@ -109,7 +114,7 @@
 
     function defenseOf(op, pos) {
       const id = 'vs:' + op + ':' + pos;
-      if (GAME.nodes[id]) return { nodeId: id };
+      if (C.GAME.nodes[id]) return { nodeId: id };
       return { error: 'No stored decision for ' + pos + ' facing a ' + op + ' open.' };
     }
     function nextRfiSeat() {
@@ -162,7 +167,7 @@
 
   function equityFor(nodeId, opts) {
     const samples = (opts && opts.samples) || Store.settings().samples || 3000;
-    const key = 'eq|' + nodeId + '|' + samples;
+    const key = 'eq|' + C.GAME.id + '|' + nodeId + '|' + samples;
     if (eqCache[key]) return eqCache[key];
     const vrange = villainRange(nodeId);
     let promise;
@@ -208,7 +213,7 @@
       cum += combos;
     }
     const samples = (opts && opts.samples) || 1500;
-    const key = 'eqc|' + nodeId + '|' + foldEq.toFixed(2) + '|' + samples;
+    const key = 'eqc|' + C.GAME.id + '|' + nodeId + '|' + foldEq.toFixed(2) + '|' + samples;
     if (eqCache[key]) return eqCache[key];
     const jobs = P.HAND_CLASSES.map((h, i) => ({
       key: h,
@@ -244,26 +249,29 @@
    * real = equity realisation, which depends on the hand (suited / connected / pair hands
    *        realise more of their raw equity) and on position.
    */
+  // baseline fold equity for single-opponent spots (overridable in settings)
   const EV_DEFAULTS = {
-    rfi: { tax: 0.12 },
     vsRaise: { fold: 0.55, tax: 0.09 },
     vs3Bet: { fold: 0.62, tax: 0.05 },
     vsLimp: { fold: 0.45, tax: 0.05 },
   };
-  // chance that everyone folds to an open, by seat (more players behind = less fold equity)
-  const RFI_FOLD = { UTG: 0.18, 'UTG+1': 0.19, LJ: 0.21, HJ: 0.24, CO: 0.28, BTN: 0.36, SB: 0.42 };
-  // how much of its equity a hand realises by seat (position after the flop)
-  const POS_REAL = { UTG: 0.94, 'UTG+1': 0.95, LJ: 0.97, HJ: 0.99, CO: 1.02, BTN: 1.06, SB: 0.96, BB: 0.98 };
 
   function foldEqFor(nodeId, settings) {
     const n = node(nodeId);
-    if (n.kind === 'rfi') return RFI_FOLD[n.hero] != null ? RFI_FOLD[n.hero] : 0.24;
+    const ev = (C.GAME.ev) || {};
+    if (n.kind === 'rfi') {
+      const table = ev.rfiFold || {};
+      return table[n.hero] != null ? table[n.hero] : 0.25;
+    }
     const d = EV_DEFAULTS[n.kind] || EV_DEFAULTS.vsRaise;
     return settings && settings.foldEquity != null ? settings.foldEquity : d.fold;
   }
 
   function taxFor(nodeId) {
     const n = node(nodeId);
+    const ev = (C.GAME.ev) || {};
+    const tax = ev.tax || {};
+    if (tax[n.kind] != null) return tax[n.kind];
     return (EV_DEFAULTS[n.kind] || EV_DEFAULTS.vsRaise).tax;
   }
 
@@ -285,7 +293,8 @@
       if (hand[0] === 'A') r += 0.05;
     }
     // position scales the hand's realisation around a 0.95 baseline
-    const posScale = POS_REAL[node(nodeId).hero] != null ? POS_REAL[node(nodeId).hero] : 1;
+    const posReal = (C.GAME.ev && C.GAME.ev.posReal) || {};
+    const posScale = posReal[node(nodeId).hero] != null ? posReal[node(nodeId).hero] : 1;
     r = r * (base / 0.95) * posScale;
     return Math.max(0.35, Math.min(1.1, r));
   }
@@ -400,12 +409,14 @@
     return Promise.resolve(E.rangeVsRange(hr, vrange, 12000, 4711));
   }
 
-  global.Model = {
-    GAME, node, nodeIds, ACTION_COLOR, ACTION_NAME,
+  const api = {
+    node, nodeIds, nodeIn, key, gameId, ACTION_COLOR, ACTION_NAME,
     stratOf, sourceOf, mixOf, rangeMix, rangeFor, rangePct, rangeCombos,
     villainRange, villainLabel, navigate, invalidate,
     equityFor, equityVsCallsFor, evForAction, evTable, foldEqFor, taxFor, realizationFor, EV_DEFAULTS,
     sampleHand, sampleAction, sampleCombo,
     actionLabel, kindLabel, eqOfRange,
   };
+  Object.defineProperty(api, 'GAME', { get: () => C.GAME });
+  global.Model = api;
 })(typeof window !== 'undefined' ? window : globalThis);

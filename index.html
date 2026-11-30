@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>pGTO — offline preflop trainer</title>
-<meta name="description" content="Offline preflop range explorer, trainer and drills for MTT 8-max." />
+<meta name="description" content="Offline preflop range explorer, trainer and drills for cash 6-max and MTT 8-max." />
 <link rel="stylesheet" href="css/app.css" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314171a'/%3E%3Ctext x='16' y='22' font-size='16' font-family='monospace' fill='%2338d67d' text-anchor='middle'%3EpG%3C/text%3E%3C/svg%3E" />
 </head>
@@ -54,12 +54,15 @@
       <aside class="rail">
         <div class="game-card">
           <div class="game-card-top">
-            <span class="gc-type" id="gc-type">MTT</span>
-            <span class="gc-size" id="gc-size">8Max</span>
+            <span class="gc-type" id="gc-type">Cash</span>
+            <span class="gc-size" id="gc-size">6Max</span>
           </div>
           <div class="gc-stack"><b id="gc-stack">40</b><span>bb</span></div>
-          <div class="gc-ante" id="gc-ante">12.5% ante</div>
-          <button class="mini-btn" id="btn-stacks">Hide stacks</button>
+          <div class="gc-ante" id="gc-ante">no ante</div>
+          <div class="gc-btns">
+            <button class="mini-btn" id="btn-game">⇄ Change game</button>
+            <button class="mini-btn" id="btn-stacks">Hide stacks</button>
+          </div>
         </div>
 
         <div class="rail-block">
