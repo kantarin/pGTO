@@ -40,12 +40,16 @@
       b.onclick = () => { filter = b.getAttribute('data-f'); render(); };
     });
 
+    const KIND_ORDER = { rfi: 0, vsRaise: 1, vs3Bet: 2, vsLimp: 3 };
     const list = ids.filter((id) => filter === 'all' || M.node(id).kind === filter);
     list.sort((a, b) => {
       const na = M.node(a), nb = M.node(b);
-      const ka = P.POS_INDEX ? 0 : 0;
-      void ka;
-      return (na.kind === nb.kind ? 0 : na.kind < nb.kind ? -1 : 1) || a.localeCompare(b);
+      const ka = KIND_ORDER[na.kind], kb = KIND_ORDER[nb.kind];
+      if (ka !== kb) return ka - kb;
+      const oa = na.villainRange ? global.Charts.POS_INDEX[na.villainRange] : 99;
+      const ob = nb.villainRange ? global.Charts.POS_INDEX[nb.villainRange] : 99;
+      if (oa !== ob) return oa - ob;
+      return global.Charts.POS_INDEX[na.hero] - global.Charts.POS_INDEX[nb.hero];
     });
 
     $('#lib-sub').textContent = list.length + ' spots · ' + M.GAME.name + ' · ' +
@@ -55,14 +59,13 @@
     for (const id of list) {
       const n = M.node(id);
       const rm = M.rangeMix(id);
-      const main = n.actions
-        .map((a) => ({ a, v: rm.mix[a.id] || 0 }))
-        .sort((x, y) => y.v - x.v)[0];
+      const cont = (rm.mix.r || 0) + (rm.mix.c || 0);
+      const metaLabel = n.kind === 'rfi' ? 'Open' : (n.kind === 'vsLimp' ? 'Raise' : 'Continue');
       html += '<div class="lib-card" data-id="' + UI.esc(id) + '">' +
         '<div class="t">' + UI.esc(n.title || id) + '</div>' +
         thumb(id) +
         '<div class="m"><span>' + KIND_LABEL[n.kind] + '</span><span>' +
-        UI.esc(main.a.label) + ' ' + UI.pct(main.v) + '</span></div>' +
+        metaLabel + ' ' + UI.pct(n.kind === 'vsLimp' ? (rm.mix.r || 0) : cont) + '</span></div>' +
         '</div>';
     }
     $('#lib-grid').innerHTML = html;

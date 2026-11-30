@@ -188,8 +188,9 @@
       rows += '<div class="rail-row"><span class="dot" style="background:' + M.ACTION_COLOR[a.id] + '"></span>' +
         esc(a.label) + '<span class="v">' + UI.pct(v) + '</span></div>';
     }
-    rows += '<div class="rail-row" style="margin-top:4px;color:#6c7885"><span class="dot" style="background:transparent"></span>range' +
-      '<span class="v">' + (rm.totalPct * 100).toFixed(1) + '%</span></div>';
+    const inRange = Math.round((1 - (rm.mix.f || 0)) * C.TOTAL_COMBOS);
+    rows += '<div class="rail-row" style="margin-top:4px;color:#6c7885"><span class="dot" style="background:transparent"></span>combos played' +
+      '<span class="v">' + inRange + '</span></div>';
     $('#rail-rows').innerHTML = rows;
 
     let legend = '';
