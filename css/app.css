@@ -548,12 +548,22 @@ kbd {
 
 .pf-cards { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .pf-sep { width: 1px; height: 40px; background: var(--line); margin: 0 3px; }
+.pf-boardrow { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+.pf-group { display: flex; flex-direction: column; gap: 6px; }
+.pf-group-label { font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-2); }
+.pf-slotrow { display: flex; gap: 5px; }
+.pf-group-actions { margin-left: auto; flex-direction: row; gap: 6px; align-items: center; }
+.pf-group-actions .mini-btn { width: auto; padding: 5px 10px; }
+.pf-hint { margin-top: 10px; font-size: 11px; color: var(--muted-2); }
+.pf-hint b { color: var(--muted); }
 .pf-card {
   width: 46px; height: 62px; border-radius: 6px; background: #f4f7fa; color: #12161a;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   font-family: var(--mono); font-size: 17px; font-weight: 800; border: 1px solid #cfd8e0;
-  box-shadow: 0 1px 3px rgba(0,0,0,.35);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35); padding: 0; cursor: pointer; transition: transform .12s, box-shadow .12s;
 }
+.pf-card.big { width: 52px; height: 72px; font-size: 19px; }
+.pf-card.filled:hover { transform: translateY(-2px); box-shadow: 0 5px 14px rgba(0,0,0,.5); border-color: var(--green); }
 .pf-card span { font-size: 12px; line-height: 1; }
 .pf-card.suit-h { color: #d8323a; }
 .pf-card.suit-d { color: #1f6fa8; }

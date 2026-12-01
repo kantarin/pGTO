@@ -170,12 +170,6 @@
           <label>Spot</label>
           <select id="pf-spot"></select>
 
-          <label>Your hand <button class="mini-btn inline" id="pf-pick-hero">pick</button></label>
-          <div class="pf-cards" id="pf-hero"></div>
-
-          <label>Board <button class="mini-btn inline" id="pf-pick-board">pick</button></label>
-          <div class="pf-cards" id="pf-board"></div>
-
           <div class="pf-inputs">
             <label>Pot<input type="number" id="pf-pot" step="0.5" value="6.5" /></label>
             <label>To call<input type="number" id="pf-tocall" step="0.5" value="0" /></label>
@@ -197,6 +191,29 @@
 
         <div class="pf-main">
           <div class="panel">
+            <div class="pf-boardrow">
+              <div class="pf-group">
+                <span class="pf-group-label">Your hand</span>
+                <div class="pf-slotrow" id="pf-hero-big"></div>
+              </div>
+              <div class="pf-group">
+                <span class="pf-group-label">Flop</span>
+                <div class="pf-slotrow" id="pf-flop"></div>
+              </div>
+              <div class="pf-group">
+                <span class="pf-group-label">Turn</span>
+                <div class="pf-slotrow" id="pf-turn"></div>
+              </div>
+              <div class="pf-group">
+                <span class="pf-group-label">River</span>
+                <div class="pf-slotrow" id="pf-river"></div>
+              </div>
+              <div class="pf-group pf-group-actions">
+                <button class="mini-btn" id="pf-pick-hero">Pick hand</button>
+                <button class="mini-btn" id="pf-pick-board">Pick board</button>
+              </div>
+            </div>
+            <div class="pf-hint">Click any card slot to choose that card — flop, turn or river. <b>Deal flop</b> runs the rest out.</div>
             <div class="pf-topline">
               <div class="pf-streets" id="pf-streets"></div>
               <div class="pf-status muted" id="pf-status">&mdash;</div>

@@ -181,11 +181,30 @@ function check(name, cond, extra) {
   await new Promise((r) => setTimeout(r, 400));
   check('postflop screen visible', !doc.getElementById('screen-postflop').hidden);
   check('spot list filled', doc.querySelectorAll('#pf-spot option').length >= 10, String(doc.querySelectorAll('#pf-spot option').length));
-  check('hero cards dealt', doc.querySelectorAll('#pf-hero .pf-card:not(.empty)').length === 2);
-  check('board empty slots', doc.querySelectorAll('#pf-board .pf-card.empty').length === 5);
+  check('hero cards dealt', doc.querySelectorAll('#pf-hero-big .pf-card.filled').length === 2);
+  const boardCards = () => doc.querySelectorAll('#pf-flop .pf-card.filled, #pf-turn .pf-card.filled, #pf-river .pf-card.filled').length;
+  check('board empty slots', doc.querySelectorAll('#pf-flop .pf-card.empty, #pf-turn .pf-card.empty, #pf-river .pf-card.empty').length === 5);
+  // slot picking: turn is locked until the flop is there
+  doc.querySelector('#pf-turn .pf-card').click();
+  await new Promise((r) => setTimeout(r, 80));
+  check('turn slot locked before flop', boardCards() === 0 && !doc.querySelector('.pf-deck-card'));
+  // pick a specific flop card by hand
+  doc.querySelector('#pf-flop .pf-card.empty').click();
+  await new Promise((r) => setTimeout(r, 100));
+  check('picker opened for the flop slot', doc.querySelectorAll('.pf-deck-card').length === 52, String(doc.querySelectorAll('.pf-deck-card').length));
+  doc.querySelectorAll('.pf-deck-card')[0].click();
+  await new Promise((r) => setTimeout(r, 150));
+  check('hand-picked flop card lands in slot 1', boardCards() === 1, String(boardCards()));
+  doc.querySelectorAll('#pf-flop .pf-card')[1].click();
+  await new Promise((r) => setTimeout(r, 100));
+  doc.querySelectorAll('.pf-deck-card')[5].click();
+  await new Promise((r) => setTimeout(r, 150));
+  check('second hand-picked card in slot 2', boardCards() === 2, String(boardCards()));
+  doc.getElementById('pf-reset').click();
+  await new Promise((r) => setTimeout(r, 120));
   doc.getElementById('pf-next').click();
   await new Promise((r) => setTimeout(r, 300));
-  check('flop dealt', doc.querySelectorAll('#pf-board .pf-card:not(.empty)').length === 3);
+  check('flop dealt', boardCards() === 3, String(boardCards()));
   const eqTxt = doc.getElementById('pf-eqbar').textContent;
   check('equity shown', /%/.test(eqTxt), eqTxt.slice(0, 80));
   check('advice rendered', doc.querySelectorAll('#pf-advice .adv-why li').length >= 1);
@@ -195,10 +214,10 @@ function check(name, cond, extra) {
   check('villain bet sets price', parseFloat(doc.getElementById('pf-tocall').value) > 0, doc.getElementById('pf-tocall').value);
   doc.getElementById('pf-next').click();
   await new Promise((r) => setTimeout(r, 300));
-  check('turn dealt', doc.querySelectorAll('#pf-board .pf-card:not(.empty)').length === 4);
+  check('turn dealt', boardCards() === 4, String(boardCards()));
   doc.getElementById('pf-next').click();
   await new Promise((r) => setTimeout(r, 300));
-  check('river dealt', doc.querySelectorAll('#pf-board .pf-card:not(.empty)').length === 5);
+  check('river dealt', boardCards() === 5, String(boardCards()));
   check('three streets in history', doc.querySelectorAll('#pf-history tr').length === 4);
   doc.getElementById('pf-pick-board').click();
   await new Promise((r) => setTimeout(r, 120));

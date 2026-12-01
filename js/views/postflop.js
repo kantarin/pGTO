@@ -91,43 +91,61 @@
     return st.hero.concat(st.board);
   }
 
-  function cardHtml(c, big) {
+  function cardHtml(c, kind, idx, big) {
+    const attrs = ' data-kind="' + kind + '" data-idx="' + idx + '"';
     if (c == null) {
-      return '<button class="pf-card empty' + (big ? ' big' : '') + '" data-slot="' + (big ? '' : '') + '">+</button>';
+      return '<button class="pf-card empty' + (big ? ' big' : '') + '"' + attrs + '>' +
+        (kind === 'board' && idx >= 3 ? (idx === 3 ? 'T' : 'R') : '+') + '</button>';
     }
     const r = P.rankChar(P.rankOfCard(c));
     const suit = P.SUITS[P.suitOfCard(c)];
-    return '<div class="pf-card' + (big ? ' big' : '') + ' suit-' + suit + '"><b>' + r + '</b>' +
-      '<span>' + P.SUIT_SYM[suit] + '</span></div>';
+    return '<button class="pf-card filled' + (big ? ' big' : '') + ' suit-' + suit + '"' + attrs + '>' +
+      '<b>' + r + '</b><span>' + P.SUIT_SYM[suit] + '</span></button>';
   }
 
   /* ------------------------------------------------------------------ cards */
   function renderCards() {
-    const heroBox = $('#pf-hero');
-    heroBox.innerHTML = st.hero.length
-      ? st.hero.map((c) => cardHtml(c)).join('')
-      : '<button class="pf-card empty" data-slot="hero">+</button><button class="pf-card empty" data-slot="hero">+</button>';
+    // your hand: 2 slots
+    let hero = '';
+    for (let i = 0; i < 2; i++) hero += cardHtml(st.hero[i] == null ? null : st.hero[i], 'hero', i, true);
+    $('#pf-hero-big').innerHTML = hero;
 
-    const boardStage = Math.max(0, Math.min(5, st.board.length));
-    let html = '';
-    for (let i = 0; i < 5; i++) {
-      if (i < st.board.length) html += cardHtml(st.board[i]);
-      else html += '<button class="pf-card empty" data-slot="board">' + (i === 3 ? 'T' : i === 4 ? 'R' : '+') + '</button>';
-      if (i === 2) html += '<span class="pf-sep"></span>';
-    }
-    $('#pf-board').innerHTML = html;
-    void boardStage;
+    // flop (0..2) / turn (3) / river (4)
+    const flop = [0, 1, 2].map((i) => cardHtml(st.board[i] == null ? null : st.board[i], 'board', i, true)).join('');
+    const turn = cardHtml(st.board[3] == null ? null : st.board[3], 'board', 3, true);
+    const river = cardHtml(st.board[4] == null ? null : st.board[4], 'board', 4, true);
+    $('#pf-flop').innerHTML = flop;
+    $('#pf-turn').innerHTML = turn;
+    $('#pf-river').innerHTML = river;
 
-    // click handlers
-    UI.$$('#pf-hero .empty').forEach((el) => { el.onclick = () => pickCard('hero'); });
-    UI.$$('#pf-board .empty').forEach((el) => { el.onclick = () => pickCard('board'); });
+    UI.$$('.pf-slotrow .pf-card').forEach((el) => {
+      el.onclick = () => {
+        const kind = el.getAttribute('data-kind');
+        const idx = parseInt(el.getAttribute('data-idx'), 10);
+        if (kind === 'board' && idx > st.board.length) {
+          UI.toast('Pick the ' + (idx <= 2 ? 'flop' : idx === 3 ? 'turn' : 'river') + ' in order — slot ' + (idx + 1) + ' comes later.');
+          return;
+        }
+        pickCard(kind, idx);
+      };
+    });
   }
 
-  function pickCard(where) {
+  const SLOT_NAME = (kind, idx) => {
+    if (kind === 'hero') return 'your hand';
+    if (idx <= 2) return 'the flop';
+    return idx === 3 ? 'the turn' : 'the river';
+  };
+
+  function pickCard(kind, idx) {
+    const current = kind === 'hero' ? st.hero[idx] : st.board[idx];
     const used = new Set(deadCards());
-    let html = '<h2>Pick a card</h2><p>Click a card for your ' + (where === 'hero' ? 'hand' : 'board') + '.</p><div class="pf-deck">';
-    for (let i = 12; i >= 0; i--) {
-      for (let s = 0; s < 4; s++) {
+    if (current != null) used.delete(current);
+
+    let html = '<h2>Pick ' + SLOT_NAME(kind, idx) + '</h2>' +
+      '<p>Click a card to put it in that slot. Cards already in play are faded.</p><div class="pf-deck">';
+    for (let s = 0; s < 4; s++) {
+      for (let i = 0; i < 13; i++) {
         const c = i * 4 + s;
         const suit = P.SUITS[s];
         const taken = used.has(c);
@@ -136,18 +154,21 @@
       }
     }
     html += '</div><div class="row"><button class="ghost-btn" data-close>Cancel</button>' +
-      '<button class="ghost-btn" data-clear>Clear ' + (where === 'hero' ? 'hand' : 'board') + '</button></div>';
+      '<button class="ghost-btn" data-clear>Clear</button></div>';
 
     UI.modal(html, {
       onMount: (box) => {
         box.querySelectorAll('.pf-deck-card').forEach((btn) => {
           btn.onclick = () => {
             const c = parseInt(btn.getAttribute('data-c'), 10);
-            if (where === 'hero') {
-              if (st.hero.length >= 2) st.hero = [];
-              if (st.hero.length === 1 && st.hero[0] === c) return;
-              st.hero = st.hero.concat([c]);
-            } else if (st.board.length < 5) {
+            if (kind === 'hero') {
+              st.hero[idx] = c;
+              if (st.hero.length < 2) st.hero = st.hero.slice(0, idx).concat([c]);
+            } else if (idx < st.board.length) {
+              const next = st.board.slice();
+              next[idx] = c;
+              st.board = next;
+            } else {
               st.board = st.board.concat([c]);
             }
             UI.closeModal();
@@ -156,7 +177,9 @@
         });
         const clear = box.querySelector('[data-clear]');
         if (clear) clear.onclick = () => {
-          if (where === 'hero') st.hero = []; else st.board = [];
+          if (kind === 'hero') st.hero = [];
+          else st.board = st.board.slice(0, idx);
+          st.rows = [];
           UI.closeModal();
           compute();
         };
@@ -370,8 +393,8 @@
     $('#pf-deal').onclick = dealHand;
     $('#pf-reset').onclick = () => { st.board = []; st.rows = []; compute(); };
     $('#pf-next').onclick = dealNext;
-    $('#pf-pick-hero').onclick = () => pickCard('hero');
-    $('#pf-pick-board').onclick = () => pickCard('board');
+    $('#pf-pick-hero').onclick = () => pickCard('hero', st.hero.length >= 2 ? 0 : st.hero.length);
+    $('#pf-pick-board').onclick = () => pickCard('board', Math.min(st.board.length, 4));
 
     ['pot', 'tocall', 'stack'].forEach((k) => {
       const el = $('#pf-' + (k === 'tocall' ? 'tocall' : k));
