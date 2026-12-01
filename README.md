@@ -34,7 +34,7 @@ python3 -m http.server 8123
 |---|---|
 | **Library** | ดูสปอตทั้งหมดของเกมที่เลือก (cash 25 / MTT 42) พร้อม thumbnail 13×13 ของเรนจ์ กดเข้าไปดูได้ทันที |
 | **Strategy** | หน้าหลัก: โต๊ะ 6 หรือ 8 ที่นั่งตามเกม, pot/action bar, ตาราง 13×13, การ์ด combo, 5 โหมดดูข้อมูล, แก้เรนจ์ได้ |
-| **Postflop** | แถบเลือกไพ่ **Flop / Turn / River** ด้านบน (คลิกช่องเพื่อเลือก/เปลี่ยนทีละใบ) แล้ววิเคราะห์ทุกถนน: equity จริงบนบอร์ดนั้น, pot odds, SPR, made hand, draw/outs และเส้นที่โมเดลแนะนำ |
+| **Postflop** | แถบเลือกไพ่ **Flop / Turn / River** (คลิกช่องเพื่อเลือก/เปลี่ยนทีละใบ) + วิเคราะห์ทุกถนน: equity จริง, pot odds, SPR, made hand, draw/outs, เส้นที่โมเดลแนะนำ และ **ตาราง 13×13 บนบอร์ดนั้น** (Strategy / EV / Equity ต่อมือ) |
 | **Trainer** | สุ่มสปอต + สุ่มมือ ให้เลือกแอ็กชัน แล้วตรวจกับ mix ของชาร์ต (มีคีย์ลัด) |
 | **Drills** | Range recall: ระบายเรนจ์จากความจำ แล้วได้คะแนน F1 / precision / recall |
 | **Play & Explain** | เล่นมือ preflop กับบอทที่เล่นตามชาร์ต แล้วอ่านคำอธิบายว่าทำไมแต่ละที่นั่งทำแบบนั้น |
@@ -100,6 +100,7 @@ python3 -m http.server 8123
   โดย `f` (fold equity) และ `real` (equity realisation) ตั้งได้ใน ⚙
 * **เรนจ์ป้องกัน** — เรียงมือตาม equity vs random + โบนัส suited/connector แล้วตัดที่ % เป้าหมาย
   (รูปทรงใกล้ของจริง แต่ไม่มี blocker effect หรือ node locking แบบ solver)
+* **ตาราง 13×13 บนบอร์ด** — equity ต่อ hand class เป็นของจริง (Monte Carlo ต่อ combo แล้วเฉลี่ย) ส่วน mix/EV เป็นโมเดลเดียวกับด้านบน
 * **คำแนะนำ postflop** — โมเดลการสอน (ไม่ใช่ solver): ใช้ equity จริง + ราคาที่ต้องจ่าย (pot odds) + texture + จำนวน outs
   เป็นเกณฑ์ตัดสิน fold / call / raise / check / bet พร้อมเหตุผลทีละข้อ (ดู `NOTES.md` §7)
 

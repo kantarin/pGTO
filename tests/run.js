@@ -208,6 +208,22 @@ function check(name, cond, extra) {
   const eqTxt = doc.getElementById('pf-eqbar').textContent;
   check('equity shown', /%/.test(eqTxt), eqTxt.slice(0, 80));
   check('advice rendered', doc.querySelectorAll('#pf-advice .adv-why li').length >= 1);
+  // the board grid fills in for every hand in the range
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    if (doc.querySelectorAll('#pf-matrix .cell').length === 169 &&
+        !/computing/.test((doc.getElementById('pf-mstatus') || {}).textContent || '')) break;
+  }
+  check('postflop grid has 169 cells', doc.querySelectorAll('#pf-matrix .cell').length === 169,
+    String(doc.querySelectorAll('#pf-matrix .cell').length));
+  check('grid covers the calling range', doc.querySelectorAll('#pf-matrix .cell:not(.dim)').length >= 20,
+    String(doc.querySelectorAll('#pf-matrix .cell:not(.dim)').length));
+  check('default spot is the widest defender', /:BB$/.test(w.ViewPostflop.state.spot), w.ViewPostflop.state.spot);
+  doc.querySelector('#pf-mtabs [data-m="equity"]').click();
+  await new Promise((r) => setTimeout(r, 120));
+  check('equity mode prints a %', /%/.test(doc.querySelector('#pf-matrix .cell:not(.dim) .ev').textContent));
+  doc.querySelector('#pf-mtabs [data-m="strategy"]').click();
+  await new Promise((r) => setTimeout(r, 80));
   check('history has flop row', /Flop/.test(doc.getElementById('pf-history').textContent));
   doc.getElementById('pf-b75').click();
   await new Promise((r) => setTimeout(r, 300));

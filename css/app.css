@@ -381,6 +381,18 @@ table.tbl tr:hover td { background: #1b2025; }
   letter-spacing: .3px; text-transform: uppercase;
 }
 
+.pf-mhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.pf-mtabs { display: flex; gap: 2px; }
+.pf-mtabs button {
+  padding: 6px 12px; border-radius: 6px 6px 0 0; border: 1px solid transparent; border-bottom: none;
+  font-size: 12px; color: var(--muted);
+}
+.pf-mtabs button:hover { color: var(--text); background: #1b2126; }
+.pf-mtabs button.on { color: var(--text); background: #1a1f24; border-color: var(--line); font-weight: 650; }
+.pf-mstatus { font-size: 10.5px; font-family: var(--mono); }
+#pf-matrix { max-width: min(100%, 640px); margin: 0 auto; }
+.pf-mfoot { margin-top: 8px; font-size: 10.5px; text-align: center; }
+
 /* ---------------------------------------------------------------- library */
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
 .lib-card {

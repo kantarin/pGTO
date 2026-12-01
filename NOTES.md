@@ -211,6 +211,27 @@ The recommended line is a **teaching heuristic**, not an equilibrium:
 Every recommendation is printed with the inputs that produced it (equity, price, SPR,
 texture, outs), so you can disagree with the model and see exactly why.
 
+### The board grid (13×13 per board)
+
+For every hand class in your calling range the grid runs the same simulation on the
+current board (up to four combos per class, 90 samples each) and stores `eq`, a modelled
+`mix` and a modelled EV:
+
+```
+mix   facing a bet:  raise = clamp((eq − 0.60)/0.22)·0.75
+                     call  = clamp((eq − 0.92·price)/0.16)·(1 − raise)
+                     fold  = rest
+      checked to:    bet   = clamp((eq − 0.50)/0.20), check = rest
+EV    EV(check) = eq · pot · 0.92
+      EV(bet b) = 0.45·pot + 0.55·(eq·(pot+2b) − b)
+      EV(call)  = eq·(pot+toCall) − toCall
+```
+
+This is what gives the Peak-style colour gradient across the grid, but it is a **model**:
+a real solve would also depend on playability, blockers and the villain's own strategy.
+Hands outside the calling range are drawn dark; clicking a cell loads that hand into the
+analysis panel above.
+
 What it does **not** do: no bet-size tree, no range narrowing (the villain range stays the
 range that opened), no multiway, no blockers, no node locking. Range-vs-range equity
 (`Postflop.rangeEquity`) exists and is used for the range-advantage note, but it is not fed

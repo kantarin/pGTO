@@ -194,6 +194,7 @@
     if (st.hero.length < 2) {
       st.eq = null;
       renderAnalysis(null);
+      computeGrid();
       return;
     }
     const dead = deadCards();
@@ -214,6 +215,7 @@
         ? res.samples.toLocaleString() + ' runouts · ' + res.combos + ' villain combos'
         : 'no villain combos left';
       renderAnalysis(res);
+      computeGrid();
       recordStreet();
     }, 10);
   }
@@ -316,6 +318,129 @@
       '<ul class="adv-why">' + adv.why.map((w) => '<li>' + UI.esc(w) + '</li>').join('') + '</ul>';
   }
 
+  /* ------------------------------------------------------------ board grid */
+  const grid = { mode: 'strategy', data: null, key: '', token: 0 };
+
+  function usedCard(c) { return st.hero.indexOf(c) >= 0 || st.board.indexOf(c) >= 0; }
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  function modelMix(eq) {
+    const od = PF.potOdds(st.pot, st.toCall);
+    if (st.toCall > 0) {
+      const raiseW = clamp01((eq - 0.60) / 0.22) * 0.75;
+      const callW = clamp01((eq - od.required * 0.92) / 0.16) * (1 - raiseW);
+      const foldW = clamp01(1 - raiseW - callW);
+      return { r: raiseW, c: callW, f: foldW };
+    }
+    const betW = clamp01((eq - 0.50) / 0.20);
+    return { r: betW, x: 1 - betW };
+  }
+
+  function modelEv(eq, mix) {
+    const foldEq = 0.45;
+    const bet = st.pot * 0.6;
+    const evBet = foldEq * st.pot + (1 - foldEq) * (eq * (st.pot + 2 * bet) - bet);
+    const evCheck = eq * st.pot * 0.92;
+    if (st.toCall > 0) {
+      const evCall = eq * (st.pot + st.toCall) - st.toCall;
+      return { r: Math.max(evBet, evCall) + 0.4, c: evCall, f: 0, __best: Math.max(evCall, evBet + 0.4, 0) };
+    }
+    void mix;
+    return { r: evBet, x: evCheck, __best: Math.max(evBet, evCheck) };
+  }
+
+  function gridRow(cls, villain) {
+    const combos = P.combosOf(cls).filter((c) => !usedCard(c[0]) && !usedCard(c[1]));
+    if (!combos.length) return null;
+    let sum = 0, n = 0;
+    for (const pair of combos.slice(0, 4)) {
+      const r = PF.equityVsRange([pair[0], pair[1]], villain, st.board, { samples: 90 });
+      if (r) { sum += r.eq; n++; }
+    }
+    if (!n) return null;
+    const eq = sum / n;
+    const mix = modelMix(eq);
+    return { eq, mix, ev: modelEv(eq, mix) };
+  }
+
+  function computeGrid() {
+    const key = M.gameId() + '|' + st.spot + '|' + PF.toStr(st.board) + '|' + st.pot + '|' + st.toCall;
+    if (grid.key === key && grid.data) { renderGrid(); return; }
+    if (st.board.length < 3) {
+      grid.data = null;
+      $('#pf-matrix').innerHTML = '';
+      $('#pf-mstatus').textContent = 'deal a flop';
+      return;
+    }
+    const token = ++grid.token;
+    const villain = PF.expandRange(openerRange(), st.board.concat(st.hero));
+    const classes = Object.keys(heroRange());
+    const out = {};
+    let i = 0;
+    grid.data = null;
+    $('#pf-matrix').innerHTML = '';
+    const step = () => {
+      if (token !== grid.token) return;
+      const t0 = Date.now();
+      while (i < classes.length && Date.now() - t0 < 14) {
+        const row = gridRow(classes[i], villain);
+        if (row) out[classes[i]] = row;
+        i++;
+      }
+      $('#pf-mstatus').textContent = 'computing ' + Math.round((i / classes.length) * 100) + '%';
+      if (i < classes.length) setTimeout(step, 0);
+      else {
+        grid.data = out;
+        grid.key = key;
+        renderGrid();
+      }
+    };
+    step();
+  }
+
+  function renderGrid() {
+    const el = $('#pf-matrix');
+    if (!grid.data) {
+      el.innerHTML = '';
+      return;
+    }
+    const n = Object.keys(grid.data).length;
+    $('#pf-mstatus').textContent = n + ' hands · ' + (st.samples).toLocaleString() + ' runouts/hand';
+
+    const eqMap = {};
+    const evRows = {};
+    for (const h in grid.data) {
+      eqMap[h] = { eq: grid.data[h].eq };
+      evRows[h] = grid.data[h].ev;
+    }
+    UI.renderMatrix(el, {
+      mode: grid.mode,
+      mixOf: (h) => (grid.data[h] ? grid.data[h].mix : { f: 1 }),
+      skip: (h) => !grid.data[h],
+      eqMap,
+      evRows,
+      evMin: -1,
+      evMax: Math.max(st.pot, 1),
+      onClick: (hand) => {
+        if (!grid.data[hand]) return;
+        const combo = P.combosOf(hand).filter((c) => !usedCard(c[0]) && !usedCard(c[1]))[0];
+        if (!combo) return;
+        st.hero = combo;
+        compute();
+      },
+      onHover: (hand) => {
+        const row = grid.data[hand];
+        if (!row) { UI.hideTooltip(); return; }
+        const bits = Object.keys(row.mix).filter((k) => row.mix[k] > 0.01)
+          .map((k) => (M.ACTION_NAME[k] || k) + ' ' + Math.round(row.mix[k] * 100) + '%').join(' · ');
+        UI.tooltip('<b>' + UI.esc(hand) + '</b> · equity ' + (row.eq * 100).toFixed(1) + '%<br>' +
+          bits + '<br><span class="muted">best EV ' + row.ev.__best.toFixed(2) + ' bb</span>', 0, 0);
+      },
+      onLeave: () => UI.hideTooltip(),
+    });
+  }
+
   function renderHistory() {
     const rows = st.rows.filter(Boolean);
     if (!rows.length) {
@@ -404,6 +529,14 @@
       };
     });
 
+    UI.$$('#pf-mtabs button').forEach((b) => {
+      b.onclick = () => {
+        grid.mode = b.getAttribute('data-m');
+        UI.$$('#pf-mtabs button').forEach((x) => x.classList.toggle('on', x === b));
+        renderGrid();
+      };
+    });
+
     $('#pf-b33').onclick = () => villainBet(0.33);
     $('#pf-b50').onclick = () => villainBet(0.5);
     $('#pf-b75').onclick = () => villainBet(0.75);
@@ -415,11 +548,23 @@
     dealHand();
   }
 
+  // the most instructive default: the widest defending range (usually BB vs BTN)
+  function defaultSpot(list) {
+    let best = list[0], bestW = -1;
+    for (const id of list) {
+      const node = M.node(id);
+      let w = 0;
+      for (const h in node.strat) w += (node.strat[h].c || 0) * P.comboCount(h);
+      if (w > bestW) { bestW = w; best = id; }
+    }
+    return best;
+  }
+
   function fillSpots(sel, keep) {
     const wanted = spots();
     sel.innerHTML = wanted.map((id) =>
       '<option value="' + id + '">' + UI.esc(spotLabel(id)) + '</option>').join('');
-    st.spot = (keep && wanted.indexOf(keep) >= 0) ? keep : wanted[0];
+    st.spot = (keep && wanted.indexOf(keep) >= 0) ? keep : defaultSpot(wanted);
     sel.value = st.spot;
     pfGame = M.gameId();
   }

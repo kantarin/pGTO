@@ -67,10 +67,19 @@
     const editable = !!o.editable;
     const marked = o.marked || null; // for drills: {hand: true}
 
+    // callers may supply their own strategy source (postflop grid, drills …)
+    const mixAt = o.mixOf || ((h) => M.mixOf(nodeId, h));
+    const skip = o.skip || null;
+
     let html = '';
     for (let i = 0; i < 169; i++) {
       const hand = P.HAND_CLASSES[i];
-      const mix = M.mixOf(nodeId, hand);
+      if (skip && skip(hand)) {
+        html += '<div class="cell dim" data-h="' + esc(hand) + '" data-tip="' + esc(hand) + ' · not in range" style="background:#151a1f">' +
+          '<span class="corner">' + esc(hand) + '</span></div>';
+        continue;
+      }
+      const mix = mixAt(hand) || { f: 1 };
       let bg = mode === 'blank' ? '#1b2025' : mixBackground(mix);
       let inner = esc(hand);
       let extraClass = '';
