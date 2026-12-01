@@ -6,7 +6,7 @@
   const UI = global.UI;
   const $ = UI.$;
 
-  const ROUTES = ['library', 'strategy', 'trainer', 'drills', 'play', 'leaks'];
+  const ROUTES = ['library', 'strategy', 'postflop', 'trainer', 'drills', 'play', 'leaks'];
   const mounted = {};
   let route = null;
 
@@ -24,6 +24,7 @@
     const view = {
       library: global.ViewLibrary,
       strategy: global.ViewStrategy,
+      postflop: global.ViewPostflop,
       trainer: global.ViewTrainer,
       drills: global.ViewDrills,
       play: global.ViewPlay,
@@ -49,6 +50,7 @@
     }
     if (name === 'library') global.ViewLibrary.render();
     if (name === 'leaks') global.ViewLeaks.render();
+    if (name === 'postflop' && global.ViewPostflop.onShow) global.ViewPostflop.onShow();
     if (name === 'trainer' && global.ViewTrainer.onShow) global.ViewTrainer.onShow();
     if (name === 'drills' && global.ViewDrills.onShow) global.ViewDrills.onShow();
     if (name === 'play' && global.ViewPlay.onShow) global.ViewPlay.onShow();
@@ -157,9 +159,13 @@
       '<h2 style="margin-top:16px">What is exact</h2>' +
       '<p>Card equity is real: a 7-card evaluator plus Monte Carlo simulation (a few thousand samples per hand, seeded so results are reproducible). ' +
       'The EV tab is a documented model — fold equity and realisation are yours to set in ⚙.</p>' +
+      '<h2 style="margin-top:16px">Postflop</h2>' +
+      '<p>The <b>Postflop</b> screen plays a hand out street by street. On every board it computes your real equity ' +
+      'against the opening range with the same Monte-Carlo engine (flop, turn and river are all exact runouts), then shows ' +
+      'pot odds, SPR, your made hand, your draws and the line the teaching model prefers.</p>' +
       '<h2 style="margin-top:16px">What is not here</h2>' +
-      '<p>No postflop tree, no bet-size optimisation, no multiway solves. Postflop and multiway play need a real solver (PioSOLVER, TexasSolver, …). ' +
-      'NOTES.md in the repo explains how to drop real solver output into <code>js/charts.js</code>.</p>' +
+      '<p>No solver: no bet-size tree, no range-vs-range equilibrium, no multiway. The postflop advice is a documented ' +
+      'heuristic (NOTES.md §7) built on top of exact equity — it tells you what a solid human line looks like, not what PioSOLVER would bet.</p>' +
       '<div class="row"><button class="primary-btn" data-close>Got it</button></div>'
     );
   }

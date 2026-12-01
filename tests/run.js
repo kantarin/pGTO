@@ -154,6 +154,57 @@ function check(name, cond, extra) {
   await new Promise((r) => setTimeout(r, 50));
   check('library card opens strategy', !doc.querySelector('#screen-strategy').hidden);
 
+
+  console.log('\npostflop');
+  {
+    const PF = w.Postflop;
+    const P = w.PokerCore;
+    // engine: AA vs KK preflop ≈ 82%, and a known board
+    const eq = PF.equityVsRange([P.cardFromStr('As'), P.cardFromStr('Ah')],
+      [{ a: P.cardFromStr('Ks'), b: P.cardFromStr('Kh'), w: 1 }], [], { samples: 4000 });
+    check('AA vs KK preflop ~82%', eq.eq > 0.79 && eq.eq < 0.86, eq.eq.toFixed(3));
+    const eqFlop = PF.equityVsRange([P.cardFromStr('As'), P.cardFromStr('Ad')],
+      PF.expandRange({ KK: 1 }, []), PF.cards('Ks7d2c'), { samples: 2000 });
+    check('AA on K72 vs a set is ~8%', eqFlop && eqFlop.eq > 0.04 && eqFlop.eq < 0.13, eqFlop && eqFlop.eq.toFixed(3));
+    check('made hand names', PF.madeHand(PF.cards('AsAd'), PF.cards('Ks7d2c')).name === 'Overpair');
+    check('set detection', PF.madeHand(PF.cards('7h7s'), PF.cards('Ks7d2c')).name === 'Set');
+    check('top pair', PF.madeHand(PF.cards('KdQh'), PF.cards('Ks7d2c')).name === 'Top pair');
+    check('flush draw', PF.draws(PF.cards('AsKs'), PF.cards('Qs7s2d')).indexOf('Flush draw') >= 0);
+    check('OESD', PF.draws(PF.cards('9s8s'), PF.cards('Ts7d2c')).indexOf('Open-ended straight draw') >= 0);
+    check('texture monotone', PF.texture(PF.cards('Qs7s2s')).tags.indexOf('Monotone') >= 0);
+    check('pot odds 5 into 10 = 25%', Math.abs(PF.potOdds(10, 5).required - 1 / 3) < 1e-9);
+    const adv = PF.advice({ eq: 0.2, pot: 10, toCall: 10, street: 'turn', draws: [], texture: PF.texture(PF.cards('As7d2c')), position: 'oop', spr: 3 });
+    check('model folds with 20% facing a pot bet', adv.action === 'Fold', adv.label);
+  }
+
+  w.App.go('postflop');
+  await new Promise((r) => setTimeout(r, 400));
+  check('postflop screen visible', !doc.getElementById('screen-postflop').hidden);
+  check('spot list filled', doc.querySelectorAll('#pf-spot option').length >= 10, String(doc.querySelectorAll('#pf-spot option').length));
+  check('hero cards dealt', doc.querySelectorAll('#pf-hero .pf-card:not(.empty)').length === 2);
+  check('board empty slots', doc.querySelectorAll('#pf-board .pf-card.empty').length === 5);
+  doc.getElementById('pf-next').click();
+  await new Promise((r) => setTimeout(r, 300));
+  check('flop dealt', doc.querySelectorAll('#pf-board .pf-card:not(.empty)').length === 3);
+  const eqTxt = doc.getElementById('pf-eqbar').textContent;
+  check('equity shown', /%/.test(eqTxt), eqTxt.slice(0, 80));
+  check('advice rendered', doc.querySelectorAll('#pf-advice .adv-why li').length >= 1);
+  check('history has flop row', /Flop/.test(doc.getElementById('pf-history').textContent));
+  doc.getElementById('pf-b75').click();
+  await new Promise((r) => setTimeout(r, 300));
+  check('villain bet sets price', parseFloat(doc.getElementById('pf-tocall').value) > 0, doc.getElementById('pf-tocall').value);
+  doc.getElementById('pf-next').click();
+  await new Promise((r) => setTimeout(r, 300));
+  check('turn dealt', doc.querySelectorAll('#pf-board .pf-card:not(.empty)').length === 4);
+  doc.getElementById('pf-next').click();
+  await new Promise((r) => setTimeout(r, 300));
+  check('river dealt', doc.querySelectorAll('#pf-board .pf-card:not(.empty)').length === 5);
+  check('three streets in history', doc.querySelectorAll('#pf-history tr').length === 4);
+  doc.getElementById('pf-pick-board').click();
+  await new Promise((r) => setTimeout(r, 120));
+  check('card picker has 52 cards', doc.querySelectorAll('.pf-deck-card').length === 52, String(doc.querySelectorAll('.pf-deck-card').length));
+  w.UI.closeModal();
+
   console.log('\ntrainer');
   w.App.go('trainer');
   await new Promise((r) => setTimeout(r, 50));

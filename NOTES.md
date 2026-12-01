@@ -184,7 +184,41 @@ validate a file.
 
 ---
 
-## 7. Persistence
+## 7. Postflop engine (`js/postflop.js`)
+
+Board-aware analysis, no solver. What is exact and what is modelled:
+
+```
+equity       exact Monte Carlo on the board you give it: villain combo drawn from the
+             opening range (weighted), the rest of the board dealt randomly, both sides
+             scored with the 7-card evaluator. 1,600 samples ≈ 30–60 ms in the browser.
+             Error ≈ ±1.2% (1/√n); the count is printed next to the number.
+made hand    best-5 out of 5/6/7 cards (score5 + combinatorial pick), then named by how
+             it relates to the board: overpair / top pair + kicker / set vs trips / …
+draws        flush draw + backdoor, straight outs counted rank by rank
+             (1 rank = gutshot, 2 = open-ended, 3 = double gutshot), outs shown
+texture      paired / monotone / two-tone / connected / broadway + a 0..1 wetness score
+pot math     required equity = toCall / (pot + toCall), SPR = stack / pot
+```
+
+The recommended line is a **teaching heuristic**, not an equilibrium:
+
+| situation | rule (all thresholds on real equity vs their range) |
+|---|---|
+| facing a bet | fold if `eq < 0.92 × price`; raise for value if `eq > 70%` and SPR > 1.5; raise as a semi-bluff with 8+ outs and `eq > price + 12%`; otherwise call |
+| checked to | bet 66% if `eq > 70%`; bet 50% if `eq > 62%`; bet 33% as a semi-bluff in position with 8+ outs; bet 33% as a cheap bluff under 34% equity on a dry board; otherwise check |
+
+Every recommendation is printed with the inputs that produced it (equity, price, SPR,
+texture, outs), so you can disagree with the model and see exactly why.
+
+What it does **not** do: no bet-size tree, no range narrowing (the villain range stays the
+range that opened), no multiway, no blockers, no node locking. Range-vs-range equity
+(`Postflop.rangeEquity`) exists and is used for the range-advantage note, but it is not fed
+back into a solver.
+
+---
+
+## 8. Persistence
 
 `localStorage['pgto.state.v1']` — one JSON blob:
 
@@ -197,7 +231,7 @@ Storage failure (private mode, blocked cookies) falls back to memory and the foo
 
 ---
 
-## 8. Test suite
+## 9. Test suite
 
 ```bash
 npm test          # tests/run.js  (jsdom boots the real index.html)
@@ -208,9 +242,11 @@ node tests/dump_spots.js     # print every spot's frequencies
 
 ---
 
-## 9. Known gaps
+## 10. Known gaps
 
-* postflop, multiway, bet-size optimisation: out of scope (needs a real solver)
+* postflop **solver** output (bet-size tree, equilibrium): out of scope — the Postflop screen
+  gives exact equity + a documented heuristic, not a solve
+* multiway pots: out of scope
 * suit-specific (combo-level) mixing: not modelled — all four combos show the hand's mix
-* depth presets: only 40bb
-* no equity-graph / runout view (that is a postflop feature)
+* depth presets: only 100bb cash and 40bb MTT
+* no equity-graph across runouts (turn/river equity by card) — the street table is the current stand-in

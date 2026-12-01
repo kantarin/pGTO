@@ -20,6 +20,7 @@
     <nav class="nav" id="nav">
       <button data-route="library" class="navbtn"><i>▤</i>Library</button>
       <button data-route="strategy" class="navbtn"><i>▦</i>Strategy</button>
+      <button data-route="postflop" class="navbtn"><i>◇</i>Postflop</button>
       <button data-route="trainer" class="navbtn"><i>◎</i>Trainer</button>
       <button data-route="drills" class="navbtn"><i>✎</i>Drills</button>
       <button data-route="play" class="navbtn"><i>▶</i>Play &amp; Explain</button>
@@ -143,6 +144,77 @@
               <div class="detail-foot" id="detail-foot"></div>
             </div>
           </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ============================== POSTFLOP ============================= -->
+  <section class="screen" id="screen-postflop" hidden>
+    <div class="screen-inner">
+      <div class="screen-head">
+        <div>
+          <h1>Postflop</h1>
+          <p class="sub">Flop &rarr; turn &rarr; river: your equity against the range that opened, the price you are
+            getting, your draws and the line the model prefers. Equity is Monte-Carlo on the exact board.</p>
+        </div>
+        <div class="filters">
+          <button class="chip" id="pf-deal">Deal a hand</button>
+          <button class="chip" id="pf-reset">Clear board</button>
+        </div>
+      </div>
+
+      <div class="pf-grid">
+        <div class="panel pf-setup">
+          <label>Spot</label>
+          <select id="pf-spot"></select>
+
+          <label>Your hand <button class="mini-btn inline" id="pf-pick-hero">pick</button></label>
+          <div class="pf-cards" id="pf-hero"></div>
+
+          <label>Board <button class="mini-btn inline" id="pf-pick-board">pick</button></label>
+          <div class="pf-cards" id="pf-board"></div>
+
+          <div class="pf-inputs">
+            <label>Pot<input type="number" id="pf-pot" step="0.5" value="6.5" /></label>
+            <label>To call<input type="number" id="pf-tocall" step="0.5" value="0" /></label>
+            <label>Stack<input type="number" id="pf-stack" step="1" value="95" /></label>
+          </div>
+
+          <div class="pf-betrow"><span>Villain bets</span>
+            <button class="mini-btn" id="pf-b33">33%</button>
+            <button class="mini-btn" id="pf-b50">50%</button>
+            <button class="mini-btn" id="pf-b75">75%</button>
+            <button class="mini-btn" id="pf-b100">Pot</button>
+          </div>
+          <div class="pf-betrow"><span>You</span>
+            <button class="mini-btn" id="pf-h33">Bet 33%</button>
+            <button class="mini-btn" id="pf-h66">Bet 66%</button>
+            <button class="mini-btn" id="pf-call">Call</button>
+          </div>
+        </div>
+
+        <div class="pf-main">
+          <div class="panel">
+            <div class="pf-topline">
+              <div class="pf-streets" id="pf-streets"></div>
+              <div class="pf-status muted" id="pf-status">&mdash;</div>
+            </div>
+            <div class="pf-handline" id="pf-handline"></div>
+            <div class="pf-tags" id="pf-tags"></div>
+            <div class="pf-eqbar" id="pf-eqbar"></div>
+            <div class="pf-advice" id="pf-advice"></div>
+            <div class="pf-footer">
+              <span class="muted">Street: <b id="pf-street-now">&mdash;</b></span>
+              <button class="primary-btn" id="pf-next">Deal flop</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Street by street</div>
+            <table class="tbl" id="pf-history"></table>
+          </div>
         </div>
       </div>
     </div>
@@ -282,6 +354,7 @@
 <script src="js/data/equity-random.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/equity.js"></script>
+<script src="js/postflop.js"></script>
 <script src="js/store.js"></script>
 <script src="js/model.js"></script>
 <script src="js/ui.js"></script>
@@ -289,6 +362,7 @@
 <script src="js/views/strategy.js"></script>
 <script src="js/views/trainer.js"></script>
 <script src="js/views/drills.js"></script>
+<script src="js/views/postflop.js"></script>
 <script src="js/views/play.js"></script>
 <script src="js/views/leaks.js"></script>
 <script src="js/app.js"></script>
