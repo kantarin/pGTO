@@ -191,6 +191,7 @@
   function compute() {
     renderCards();
     renderStreets();
+    renderSolvePanel();
     if (st.hero.length < 2) {
       st.eq = null;
       renderAnalysis(null);
@@ -318,8 +319,194 @@
       '<ul class="adv-why">' + adv.why.map((w) => '<li>' + UI.esc(w) + '</li>').join('') + '</ul>';
   }
 
+  /* --------------------------------------------------------- imported solves */
+  // One imported solver result can be attached to each board. The grid then draws
+  // the solver's own mixes instead of the model's, and the panel above the matrix
+  // lists the action frequencies of the whole range (Peak's left-hand list).
+  const SV = global.Solver;
+
+  function boardKey() {
+    return st.board.length >= 3 ? M.gameId() + '|' + PF.toStr(st.board) : '';
+  }
+
+  function activeSolve() {
+    const k = boardKey();
+    if (!k || !SV) return null;
+    const found = S.solve(k);
+    return found && found.strategy ? found : null;
+  }
+
+  function clearActiveSolve() {
+    const k = boardKey();
+    if (k) S.clearSolve(k);
+    grid.key = '';
+    grid.data = null;
+    compute();
+  }
+
+  function sizeLabel(a, solve) {
+    if (a.size == null) return '';
+    const pot = solve.pot || st.pot;
+    if (!pot) return ' (' + a.size + ')';
+    return ' (' + Math.round((a.size / pot) * 100) + '% pot)';
+  }
+
+  function renderSolvePanel() {
+    const box = $('#pf-solvepanel');
+    if (!box) return;
+    const solve = activeSolve();
+    if (!solve) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    const rows = SV.actionFrequencies(solve);
+    const hands = Object.keys(solve.strategy).length;
+    let html = '<div class="sv-head"><span class="sv-tag">SOLVER</span>' +
+      '<b>' + UI.esc(solve.source || 'imported') + '</b>' +
+      '<span class="muted">' + UI.esc(PF.toStr(st.board)) + ' · ' + hands + ' hands' +
+      (solve.spot ? ' · ' + UI.esc(solve.spot) : '') + '</span>' +
+      '<button class="mini-btn sv-clear" id="pf-solvecx">Remove</button></div>' +
+      '<div class="sv-rows">';
+    rows.forEach((a) => {
+      const w = Math.max(0, Math.min(1, a.freq || 0));
+      html += '<div class="sv-row"><span class="sv-name">' + UI.esc(a.name) + UI.esc(sizeLabel(a, solve)) + '</span>' +
+        '<span class="sv-track"><i class="sv-fill sv-' + UI.esc(a.id) + '" style="width:' + (w * 100).toFixed(1) + '%"></i></span>' +
+        '<b class="sv-pct">' + (w * 100).toFixed(1) + '%</b></div>';
+    });
+    html += '</div><div class="sv-note muted">mix from the file · equity numbers are pGTO Monte-Carlo</div>';
+    box.innerHTML = html;
+    const cx = $('#pf-solvecx');
+    if (cx) cx.onclick = clearActiveSolve;
+  }
+
+  function solverRow(cls, mix, villain) {
+    const combos = P.combosOf(cls).filter((c) => !usedCard(c[0]) && !usedCard(c[1]));
+    if (!combos.length) return null;
+    let sum = 0, n = 0;
+    for (const pair of combos.slice(0, 4)) {
+      const r = PF.equityVsRange([pair[0], pair[1]], villain, st.board, { samples: 90 });
+      if (r) { sum += r.eq; n++; }
+    }
+    if (!n) return null;
+    return { eq: sum / n, mix, ev: null };
+  }
+
+  function computeSolverGrid(solve) {
+    const key = 'sv|' + boardKey() + '|' + (solve.ts || 0) + '|' + st.samples;
+    if (grid.key === key && grid.data) { renderGrid(); return; }
+    if (!solve || !Object.keys(solve.strategy).length) return;
+    const token = ++grid.token;
+    const villain = PF.expandRange(openerRange(), st.board.concat(st.hero));
+    const classes = Object.keys(solve.strategy);
+    const out = {};
+    let i = 0;
+    grid.data = null;
+    grid.source = 'solver';
+    $('#pf-matrix').innerHTML = '';
+    const step = () => {
+      if (token !== grid.token) return;
+      const t0 = Date.now();
+      while (i < classes.length && Date.now() - t0 < 14) {
+        const row = solverRow(classes[i], solve.strategy[classes[i]], villain);
+        if (row) out[classes[i]] = row;
+        i++;
+      }
+      $('#pf-mstatus').textContent = 'solver · ' + Math.round((i / classes.length) * 100) + '%';
+      if (i < classes.length) setTimeout(step, 0);
+      else {
+        grid.data = out;
+        grid.key = key;
+        renderGrid();
+      }
+    };
+    step();
+  }
+
+  // a document may carry the board it was solved on
+  function applySolveBoard(solve) {
+    if (!solve || !solve.board || solve.board.length < 6) return false;
+    let cards = null;
+    try { cards = PF.cards(solve.board).slice(0, 5); } catch (e) { cards = null; }
+    if (!cards || cards.length < 3) return false;
+    st.board = cards;
+    st.hero = st.hero.filter((c) => cards.indexOf(c) < 0);
+    if (st.hero.length < 2) st.hero = [];
+    return true;
+  }
+
+  // a document may name its spot ("BTN|BB") — use it when this game has that node
+  function activeSpotFor(solve) {
+    if (!solve || !solve.spot) return null;
+    const id = 'vs:' + String(solve.spot).replace('|', ':');
+    if (!M.GAME.nodes[id]) return null;
+    const sel = $('#pf-spot');
+    st.spot = id;
+    if (sel) sel.value = id;
+    return id;
+  }
+
+  function openSolveModal() {
+    const body =
+      '<div class="sv-modal">' +
+      '<p class="muted">Paste a solver result or pick the file. Supported: <b>TexasSolver</b> output ' +
+      '(<code>dump_result output_result.json</code>) and the pGTO JSON format. Everything is parsed on this ' +
+      'device — nothing is uploaded.</p>' +
+      '<p class="sv-help muted">TexasSolver console: <code>set_dump_rounds 2</code>, solve, then ' +
+      '<code>dump_result out.json</code>. Any export with an <code>actions</code> list and a ' +
+      '<code>strategy</code> map works.</p>' +
+      '<div class="sv-file"><input type="file" id="sv-file" accept=".json,application/json" />' +
+      '<span class="muted" id="sv-fname">no file chosen</span></div>' +
+      '<textarea id="sv-text" spellcheck="false" placeholder="Paste the solver JSON here (or choose a file above)"></textarea>' +
+      '<div class="sv-err" id="sv-err"></div>' +
+      '<div class="sv-foot"><span class="muted">' + (st.board.length >= 3
+        ? 'Attaches to <b>' + UI.esc(PF.toStr(st.board)) + '</b> · ' + streetLabel()
+        : 'No board on screen — a file without a board needs a flop first') + '</span>' +
+      '<span class="sv-btns"><button class="chip" data-close>Cancel</button>' +
+      '<button class="chip on" id="sv-load">Load</button></span></div>' +
+      '</div>';
+
+    UI.modal(body, {
+      onMount(box) {
+        const text = box.querySelector('#sv-text');
+        const err = box.querySelector('#sv-err');
+        const file = box.querySelector('#sv-file');
+        file.onchange = () => {
+          const f = file.files && file.files[0];
+          if (!f) return;
+          box.querySelector('#sv-fname').textContent = f.name + ' · ' + Math.round(f.size / 102.4) / 10 + ' kb';
+          const reader = new FileReader();
+          reader.onload = () => { text.value = String(reader.result || ''); };
+          reader.onerror = () => { err.textContent = 'could not read that file'; };
+          reader.readAsText(f);
+        };
+        box.querySelector('#sv-load').onclick = () => {
+          err.textContent = '';
+          let solve;
+          try { solve = SV.parse(text.value); } catch (e) { err.textContent = e.message; return; }
+          // a document can carry its own board / spot: follow it
+          applySolveBoard(solve);
+          if (st.board.length < 3) {
+            err.textContent = 'This file has no board — deal a flop first, then load it again so the ' +
+              'result attaches to that board.';
+            return;
+          }
+          activeSpotFor(solve);
+          S.setSolve(boardKey(), solve);
+          grid.key = '';
+          UI.closeModal();
+          UI.toast('Solver loaded · ' + PF.toStr(st.board));
+          compute();
+        };
+      },
+    });
+    const ta = document.getElementById('sv-text');
+    if (ta) setTimeout(() => ta.focus(), 30);
+  }
+
   /* ------------------------------------------------------------ board grid */
-  const grid = { mode: 'strategy', data: null, key: '', token: 0 };
+  const grid = { mode: 'strategy', data: null, key: '', token: 0, source: 'model' };
 
   function usedCard(c) { return st.hero.indexOf(c) >= 0 || st.board.indexOf(c) >= 0; }
 
@@ -373,7 +560,10 @@
       $('#pf-mstatus').textContent = 'deal a flop';
       return;
     }
+    const solve = activeSolve();
+    if (solve) { computeSolverGrid(solve); return; }
     const token = ++grid.token;
+    grid.source = 'model';
     const villain = PF.expandRange(openerRange(), st.board.concat(st.hero));
     const classes = Object.keys(heroRange());
     const out = {};
@@ -406,7 +596,10 @@
       return;
     }
     const n = Object.keys(grid.data).length;
-    $('#pf-mstatus').textContent = n + ' hands · ' + (st.samples).toLocaleString() + ' runouts/hand';
+    const solver = activeSolve();
+    $('#pf-mstatus').textContent = solver
+      ? (grid.mode === 'ev' ? 'solver · no EV in this file' : 'solver · ' + n + ' hands')
+      : n + ' hands · ' + (st.samples).toLocaleString() + ' runouts/hand';
 
     const eqMap = {};
     const evRows = {};
@@ -434,8 +627,11 @@
         if (!row) { UI.hideTooltip(); return; }
         const bits = Object.keys(row.mix).filter((k) => row.mix[k] > 0.01)
           .map((k) => (M.ACTION_NAME[k] || k) + ' ' + Math.round(row.mix[k] * 100) + '%').join(' · ');
+        const tail = row.ev
+          ? '<span class="muted">best EV ' + row.ev.__best.toFixed(2) + ' bb</span>'
+          : '<span class="muted">solver mix</span>';
         UI.tooltip('<b>' + UI.esc(hand) + '</b> · equity ' + (row.eq * 100).toFixed(1) + '%<br>' +
-          bits + '<br><span class="muted">best EV ' + row.ev.__best.toFixed(2) + ' bb</span>', 0, 0);
+          bits + '<br>' + tail, 0, 0);
       },
       onLeave: () => UI.hideTooltip(),
     });
@@ -516,6 +712,8 @@
     sel.onchange = () => { st.spot = sel.value; dealHand(); };
 
     $('#pf-deal').onclick = dealHand;
+    const loadBtn = $('#pf-loadsolve');
+    if (loadBtn) loadBtn.onclick = openSolveModal;
     $('#pf-reset').onclick = () => { st.board = []; st.rows = []; compute(); };
     $('#pf-next').onclick = dealNext;
     $('#pf-pick-hero').onclick = () => pickCard('hero', st.hero.length >= 2 ? 0 : st.hero.length);

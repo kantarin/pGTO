@@ -240,6 +240,100 @@ function check(name, cond, extra) {
   check('card picker has 52 cards', doc.querySelectorAll('.pf-deck-card').length === 52, String(doc.querySelectorAll('.pf-deck-card').length));
   w.UI.closeModal();
 
+  console.log('\nsolver import');
+  {
+    const SV = w.Solver;
+    // TexasSolver / Java dump: combo keys, string actions, nested tree
+    const dump = {
+      player: 0,
+      actions: ['CHECK', 'BET 5.0', 'ALLIN'],
+      strategy: { AsKs: [0.2, 0.8, 0], AhKh: [0.4, 0.6, 0], '7s2h': [1, 0, 0], AsAd: [0, 0, 1] },
+      childrens: { CHECK: {}, 'BET 5.0': {} },
+    };
+    const sd = SV.normalize(dump);
+    check('solver: combo keys collapse to hand classes', sd.strategy.AKs && Math.abs(sd.strategy.AKs.x - 0.3) < 1e-9,
+      JSON.stringify(sd.strategy.AKs));
+    check('solver: actions become ids', sd.actions.map((a) => a.id).join('') === 'xrr', sd.actions.map((a) => a.id).join(','));
+    check('solver: bet size parsed', sd.actions[1].size === 5, String(sd.actions[1].size));
+    check('solver: allin recognised', sd.actions[2].name === 'All-in', sd.actions[2].name);
+    check('solver: range frequency adds to 1', Math.abs(sd.actionFreq.reduce((a, b) => a + b, 0) - 1) < 1e-6,
+      String(sd.actionFreq.reduce((a, b) => a + b, 0)));
+    check('solver: AA goes all-in in the file', sd.strategy.AA.r > 0.99, JSON.stringify(sd.strategy.AA));
+    let threw = '';
+    try { SV.parse('{"nope":1}'); } catch (e) { threw = e.message; }
+    check('solver: bad file explains itself', /strategy/.test(threw), threw);
+
+    // pGTO document: hand classes + id weights, carries board/pot/spot
+    const pg = SV.parse(JSON.stringify({
+      format: 'pgto-solve/1', board: 'Ks7d2c', spot: 'BTN|BB', pot: 6.5,
+      actions: [{ label: 'Check' }, { label: 'Bet 5', size: 5 }],
+      strategy: { AKs: { x: 0.3, r: 0.7 }, '72o': { x: 1 } },
+    }));
+    check('solver: pGTO doc keeps the board', pg.board === 'Ks7d2c', String(pg.board));
+    check('solver: pGTO doc keeps the mix', pg.strategy.AKs.r === 0.7, JSON.stringify(pg.strategy.AKs));
+
+    // load it through the modal, on the board that is on screen
+    const st = w.ViewPostflop.state;
+    const node = w.Model.node(st.spot);
+    const hands = Object.keys(node.strat).filter((h) => (node.strat[h].c || 0) > 0).slice(0, 20);
+    const strat = {};
+    hands.forEach((h, i) => { strat[h] = i % 2 ? [0, 1] : [1, 0]; });
+    doc.getElementById('pf-loadsolve').click();
+    await new Promise((r) => setTimeout(r, 80));
+    check('load modal opens with a textarea', !!doc.getElementById('sv-text'));
+    doc.getElementById('sv-text').value = JSON.stringify({ actions: ['CHECK', 'BET 5.0'], strategy: strat });
+    doc.getElementById('sv-load').click();
+    await new Promise((r) => setTimeout(r, 500));
+    const panel = doc.getElementById('pf-solvepanel');
+    check('solver panel shown', !panel.hidden && panel.querySelectorAll('.sv-row').length === 2,
+      String(panel.querySelectorAll('.sv-row').length));
+    check('solver panel labels frequencies', /Check/.test(panel.textContent) && /%/.test(panel.textContent));
+    check('grid now reports the solver', /solver/i.test(doc.getElementById('pf-mstatus').textContent),
+      doc.getElementById('pf-mstatus').textContent);
+    const key = w.Model.gameId() + '|' + w.Postflop.toStr(st.board);
+    check('solve persisted for this board', !!w.Store.solve(key), key);
+    check('only the solver hands stay lit', doc.querySelectorAll('#pf-matrix .cell:not(.dim)').length <= hands.length,
+      doc.querySelectorAll('#pf-matrix .cell:not(.dim)').length + ' vs ' + hands.length);
+    // remove → the model grid comes back
+    doc.getElementById('pf-solvecx').click();
+    await new Promise((r) => setTimeout(r, 500));
+    check('remove restores the model grid', panel.hidden && /runouts/.test(doc.getElementById('pf-mstatus').textContent),
+      doc.getElementById('pf-mstatus').textContent);
+    check('solve removed from storage', !w.Store.solve(key));
+
+    // a document that carries its own board moves the app to that board
+    doc.getElementById('pf-loadsolve').click();
+    await new Promise((r) => setTimeout(r, 80));
+    doc.getElementById('sv-text').value = JSON.stringify({
+      format: 'pgto-solve/1', board: 'Ks7d2c', pot: 6.5,
+      actions: [{ label: 'Check' }, { label: 'Bet 5', size: 5 }],
+      strategy: { AKs: { x: 0.3, r: 0.7 }, KQo: { x: 1 } },
+    });
+    doc.getElementById('sv-load').click();
+    await new Promise((r) => setTimeout(r, 400));
+    check('document board is applied', w.Postflop.toStr(w.ViewPostflop.state.board) === 'Ks7d2c',
+      w.Postflop.toStr(w.ViewPostflop.state.board));
+    check('two hands lit from that document', doc.querySelectorAll('#pf-matrix .cell:not(.dim)').length === 2,
+      String(doc.querySelectorAll('#pf-matrix .cell:not(.dim)').length));
+
+    // the file-picker path (FileReader) fills the textarea, so a real file works offline
+    doc.getElementById('pf-loadsolve').click();
+    await new Promise((r) => setTimeout(r, 80));
+    const mbox = doc.getElementById('modal');
+    const inp = mbox.querySelector('#sv-file');
+    const payload = JSON.stringify({ format: 'pgto-solve/1', board: 'Ah9s4d', actions: [{ label: 'Check' }], strategy: { AKs: { x: 1 } } });
+    Object.defineProperty(inp, 'files', { value: [new w.File([payload], 'out.json', { type: 'application/json' })], configurable: true });
+    inp.onchange();
+    await new Promise((r) => setTimeout(r, 150));
+    check('file picker fills the textarea', /pgto-solve/.test(mbox.querySelector('#sv-text').value),
+      mbox.querySelector('#sv-text').value.slice(0, 24));
+    check('file picker shows the file name', /out\.json/.test(mbox.querySelector('#sv-fname').textContent),
+      mbox.querySelector('#sv-fname').textContent);
+    w.UI.closeModal();
+    doc.getElementById('pf-solvecx').click();
+    await new Promise((r) => setTimeout(r, 300));
+  }
+
   console.log('\ntrainer');
   w.App.go('trainer');
   await new Promise((r) => setTimeout(r, 50));

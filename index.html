@@ -160,6 +160,7 @@
             getting, your draws and the line the model prefers. Equity is Monte-Carlo on the exact board.</p>
         </div>
         <div class="filters">
+          <button class="chip" id="pf-loadsolve">Load solve</button>
           <button class="chip" id="pf-deal">Deal a hand</button>
           <button class="chip" id="pf-reset">Clear board</button>
         </div>
@@ -237,6 +238,7 @@
               </div>
               <div class="muted pf-mstatus" id="pf-mstatus">&mdash;</div>
             </div>
+            <div class="pf-solvepanel" id="pf-solvepanel" hidden></div>
             <div class="matrix" id="pf-matrix"></div>
             <div class="pf-mfoot muted">Every hand in your range on this board — click a cell to load that hand into the analysis above.</div>
           </div>
@@ -385,6 +387,7 @@
 <script src="js/charts.js"></script>
 <script src="js/equity.js"></script>
 <script src="js/postflop.js"></script>
+<script src="js/solver.js"></script>
 <script src="js/store.js"></script>
 <script src="js/model.js"></script>
 <script src="js/ui.js"></script>

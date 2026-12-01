@@ -391,6 +391,39 @@ table.tbl tr:hover td { background: #1b2025; }
 .pf-mtabs button.on { color: var(--text); background: #1a1f24; border-color: var(--line); font-weight: 650; }
 .pf-mstatus { font-size: 10.5px; font-family: var(--mono); }
 #pf-matrix { max-width: min(100%, 640px); margin: 0 auto; }
+
+/* imported solver result (Peak-style action list above the matrix) */
+.pf-solvepanel {
+  border: 1px solid rgba(74, 144, 226, .28); background: linear-gradient(180deg, rgba(74,144,226,.07), rgba(74,144,226,.02));
+  border-radius: 8px; padding: 9px 11px 10px; margin-bottom: 10px;
+}
+.pf-solvepanel[hidden] { display: none; }
+.sv-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-bottom: 7px; }
+.sv-head .muted { font-size: 10.5px; font-family: var(--mono); }
+.sv-tag {
+  font-size: 9.5px; font-weight: 750; letter-spacing: .09em; padding: 2px 6px; border-radius: 4px;
+  background: rgba(74,144,226,.18); color: #8fc0ef; border: 1px solid rgba(74,144,226,.35);
+}
+.sv-clear { margin-left: auto; }
+.sv-rows { display: grid; gap: 3px; }
+.sv-row { display: grid; grid-template-columns: 116px 1fr 48px; align-items: center; gap: 8px; font-size: 11.5px; }
+.sv-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-track { height: 6px; background: #1a1f24; border-radius: 3px; overflow: hidden; }
+.sv-fill { display: block; height: 100%; border-radius: 3px; }
+.sv-fill.sv-r { background: #c0554b; }
+.sv-fill.sv-c { background: #3f8f6b; }
+.sv-fill.sv-x { background: #4a7fb0; }
+.sv-fill.sv-f { background: #57616b; }
+.sv-pct { font-family: var(--mono); font-size: 10.5px; text-align: right; color: var(--muted); }
+.sv-note { font-size: 10px; margin-top: 6px; font-family: var(--mono); }
+.sv-modal textarea { width: 100%; min-height: 132px; margin-top: 8px; }
+.sv-help { font-size: 11px; font-family: var(--mono); margin: 6px 0 0; }
+.sv-file { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.sv-file input[type="file"] { font-size: 11.5px; color: var(--muted); max-width: 220px; }
+.sv-err { color: #e0857c; font-size: 11.5px; min-height: 15px; margin-top: 6px; }
+.sv-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.sv-foot .muted { font-size: 11px; }
+.sv-btns { display: flex; gap: 8px; }
 .pf-mfoot { margin-top: 8px; font-size: 10.5px; text-align: center; }
 
 /* ---------------------------------------------------------------- library */

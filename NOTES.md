@@ -173,6 +173,37 @@ loaded after `charts.js`) and set `source: 'solver'` on the node.
 Hand classes are the usual 169 (`AA`, `AKs`, `AKo`, …, `32o`); use `PokerCore.HAND_CLASSES` to
 validate a file.
 
+### Postflop solves — `js/solver.js`
+
+Postflop → **Load solve** imports a *solved node* and binds it to the board on screen
+(key `gameId|board`, e.g. `NLHE-6Max-100|Ks7d2c`). While a solve is attached:
+
+* the 13×13 matrix draws **the file's** mixes (`solve.strategy[hand]` → ids `f/c/x/r`), not the model's
+* the panel above the matrix lists per-action range frequencies (Peak's left-hand list), each size
+  shown as a % of the solver's pot
+* the Equity tab still prints pGTO Monte-Carlo equity (stated in the panel footer); the EV tab says
+  "no EV in this file", because TexasSolver dumps carry strategies only
+* a document with its own `board` / `spot` moves the app there on import
+* **Remove** deletes the entry; a board change just hides it — each board keeps its own solve
+
+`Solver.normalize()` accepts two shapes:
+
+1. **TexasSolver / TexasHoldemSolverJava** `output_result.json`
+   (console: `set_dump_rounds 2` … `dump_result out.json`):
+   `{player, actions:["CHECK","BET 5.0"], strategy:{"AsKs":[0.4,0.6], "AKs":[…], …}, childrens:{…}}`.
+   Combo keys are folded into the 169 classes by weight-averaging their combos (a class averages its
+   own combos, so a mixed suit doesn't dominate); `actions` strings map to ids —
+   `CHECK→x`, `CALL→c`, `FOLD→f`, `BET/RAISE/ALLIN n→r` (size parsed out of the string). Only the
+   root node is read today; `childrens` is ignored.
+2. **`pgto-solve/1`** — hand-writable:
+   `{format, board, spot:"BTN|BB", pot, solver, actions:[{label,id?,size?,key?}], strategy:{AKs:{x:0.3,r:0.7}}}`.
+   `samples/solver-example.json` is an *example*, not a solve.
+
+TexasSolver sizes are absolute (bb); the panel divides by the document's `pot` (or the screen's pot
+when absent) to print "% pot". Several actions may share an id (`Bet 2.1` / `Bet 8.8` both → `r`) —
+the grid merges them, the panel keeps them separate. Parsing is local (`FileReader`, `JSON.parse`),
+so it works from `file://` with no network.
+
 ---
 
 ## 6. Adding depth / game presets
@@ -244,8 +275,11 @@ back into a solver.
 `localStorage['pgto.state.v1']` — one JSON blob:
 
 ```js
-{ version, settings{…}, overrides{nodeId:{hand:{action:weight}}}, log[], drills[], play[] }
+{ version, settings{…}, overrides{nodeId:{hand:{action:weight}}}, log[], drills[], play[],
+  solves{boardKey:{actions[], actionFreq[], strategy{hand:{id:weight}}, ts}} }
 ```
+
+`solves` holds imported postflop results (one per board, capped at 24, oldest evicted first).
 
 `log` entries: `{nodeId, hand, action, mix, ok, agree, ts}` — this is what the Leak Finder reads.
 Storage failure (private mode, blocked cookies) falls back to memory and the footer says so.
@@ -256,6 +290,8 @@ Storage failure (private mode, blocked cookies) falls back to memory and the foo
 
 ```bash
 npm test          # tests/run.js  (jsdom boots the real index.html)
+# the suite also covers solver import: combo→class folding, action mapping, the
+# modal load, the solver grid, removal, and a document that carries its own board
 node tests/test_core.js      # evaluator vs brute force + range parser
 node tests/bench_equity.js   # speed + known equity values
 node tests/dump_spots.js     # print every spot's frequencies
@@ -265,8 +301,10 @@ node tests/dump_spots.js     # print every spot's frequencies
 
 ## 10. Known gaps
 
-* postflop **solver** output (bet-size tree, equilibrium): out of scope — the Postflop screen
-  gives exact equity + a documented heuristic, not a solve
+* the app never *solves* anything: postflop it shows exact Monte-Carlo equity + a documented
+  heuristic. Real equilibrium numbers only appear through **Load solve** (`js/solver.js`), and only
+  for the nodes you import — no EV, no bet-size tree navigation (`childrens` is ignored), and hands
+  missing from the file stay dark in the grid
 * multiway pots: out of scope
 * suit-specific (combo-level) mixing: not modelled — all four combos show the hand's mix
 * depth presets: only 100bb cash and 40bb MTT

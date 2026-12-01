@@ -34,7 +34,7 @@ python3 -m http.server 8123
 |---|---|
 | **Library** | ดูสปอตทั้งหมดของเกมที่เลือก (cash 25 / MTT 42) พร้อม thumbnail 13×13 ของเรนจ์ กดเข้าไปดูได้ทันที |
 | **Strategy** | หน้าหลัก: โต๊ะ 6 หรือ 8 ที่นั่งตามเกม, pot/action bar, ตาราง 13×13, การ์ด combo, 5 โหมดดูข้อมูล, แก้เรนจ์ได้ |
-| **Postflop** | แถบเลือกไพ่ **Flop / Turn / River** (คลิกช่องเพื่อเลือก/เปลี่ยนทีละใบ) + วิเคราะห์ทุกถนน: equity จริง, pot odds, SPR, made hand, draw/outs, เส้นที่โมเดลแนะนำ และ **ตาราง 13×13 บนบอร์ดนั้น** (Strategy / EV / Equity ต่อมือ) |
+| **Postflop** | แถบเลือกไพ่ **Flop / Turn / River** (คลิกช่องเพื่อเลือก/เปลี่ยนทีละใบ) + วิเคราะห์ทุกถนน: equity จริง, pot odds, SPR, made hand, draw/outs, เส้นที่โมเดลแนะนำ, **ตาราง 13×13 บนบอร์ดนั้น** (Strategy / EV / Equity ต่อมือ) และ **โหลดผล solver จริง** มาทับได้ (ดูด้านล่าง) |
 | **Trainer** | สุ่มสปอต + สุ่มมือ ให้เลือกแอ็กชัน แล้วตรวจกับ mix ของชาร์ต (มีคีย์ลัด) |
 | **Drills** | Range recall: ระบายเรนจ์จากความจำ แล้วได้คะแนน F1 / precision / recall |
 | **Play & Explain** | เล่นมือ preflop กับบอทที่เล่นตามชาร์ต แล้วอ่านคำอธิบายว่าทำไมแต่ละที่นั่งทำแบบนั้น |
@@ -61,6 +61,33 @@ python3 -m http.server 8123
 * **แก้เรนจ์** — `✎ Edit this range` → เลือก action ที่จะ "ระบาย" → คลิกช่อง (Shift+คลิก = 50%)
   บันทึกอัตโนมัติในเครื่อง ป้ายจะเปลี่ยนเป็น `Your edit`
 * **Import** — วาง JSON จาก solver (หรือจากที่อื่น) ใส่สปอตนั้นได้โดยตรง
+
+### โหลดผล solver จริง (Import)
+
+หน้า **Postflop** → ปุ่ม **Load solve** (มุมขวาบน) → เลือกไฟล์ `.json` หรือวางข้อความลงช่อง
+ผลที่โหลดจะ **ผูกกับบอร์ดที่เปิดอยู่** (`game|บอร์ด`) แล้ว:
+
+* ตาราง 13×13 เปลี่ยนไปใช้ mix จากไฟล์จริง (ไม่ใช่โมเดล) — มือที่ไม่อยู่ในไฟล์จะเป็นช่องมืด
+* เหนือตารางขึ้นแผง `SOLVER` พร้อมความถี่ของเรนจ์ทั้งช่วง แยกทุกแอ็กชัน/ขนาด (แบบเดียวกับลิสต์ซ้ายมือของ Peak)
+* แท็บ Equity ยังเป็นมอนติคาร์โลของ pGTO (เขียนกำกับไว้), แท็บ EV จะขึ้นว่า "no EV in this file" เพราะดัมป์ของ TexasSolver มีแต่ strategy
+* ปุ่ม **Remove** เอาผลออก; เปลี่ยนบอร์ดแล้วผลของบอร์ดเก่าก็จะซ่อนเอง (คนละบอร์ดเก็บคนละอัน, จำไว้ในเครื่อง)
+
+รองรับ 2 ฟอร์แมต:
+
+```json
+// 1) TexasSolver / TexasHoldemSolverJava  (set_dump_rounds 2 → dump_result out.json)
+{ "player": 0, "actions": ["CHECK", "BET 5.0"],
+  "strategy": { "AsKs": [0.4, 0.6], "7s2h": [1, 0] }, "childrens": { } }
+
+// 2) pGTO (เขียนเองได้, มี board/pot/spot ในไฟล์)
+{ "format": "pgto-solve/1", "board": "Ks7d2c", "spot": "BTN|BB", "pot": 6.5,
+  "actions": [{ "label": "Check" }, { "label": "Bet 2.1 (33%)", "size": 2.1 }],
+  "strategy": { "AKs": { "x": 0.15, "r": 0.85 } } }
+```
+
+combo ระดับดอก (`AsKs`) จะถูกยุบเป็นมือ 169 แบบให้อัตโนมัติ, ชื่อแอ็กชัน (`CHECK/BET 4.0/CALL/FOLD/ALLIN`)
+แปลงเป็นสีของตารางให้เอง ไฟล์ถูกอ่านในเครื่องล้วน ๆ (`FileReader`) ไม่มีการอัปโหลด — เปิดจาก `file://` ก็ใช้ได้
+มีไฟล์ตัวอย่างที่ `samples/solver-example.json` (เป็น **ตัวอย่างที่เขียนมือ** ไม่ใช่ผล solve จริง)
 
 ### คีย์ลัด
 
@@ -120,6 +147,7 @@ js/charts.js            นิยามเกม (GAME_DEFS) + โมเดล�
 js/data/equity-random.js  ตาราง equity vs random (สร้างด้วย tools/gen_equity_table.js)
 js/model.js             query เรนจ์, navigation, EV model, cache
 js/postflop.js          โพสต์ฟลอป: ระบุ made hand / draw / texture, equity บนบอร์ด, pot odds, โมเดลคำแนะนำ
+js/solver.js            อ่านผล solver (TexasSolver dump / pGTO JSON) → mix 169 มือ + ความถี่ของเรนจ์
 js/store.js             localStorage (เรนจ์ที่แก้, ประวัติ, ค่าตั้ง, backup)
 js/ui.js                matrix renderer, tooltip, modal, toast
 js/views/*.js           แต่ละหน้าจอ (strategy, postflop, trainer, drills, play, leaks, library)
@@ -145,7 +173,8 @@ npm test
 * มีสองเกมตายตัว: cash 6-max 100bb และ MTT 8-max 40bb (เพิ่มเกมใหม่ = เพิ่ม entry ใน `GAME_DEFS`)
 * ยังไม่มี depth อื่น (15/25/60bb) และยังไม่มี HU / 9-max
 * สีของ combo ทั้ง 4 ไม่ต่างกัน (เพราะใช้เรนจ์ระดับ "มือ" ไม่ใช่ระดับ "ดอก")
-* ไม่มี solver ในตัว — ใส่ข้อมูลจริงผ่าน Import
+* ไม่มี solver ในตัว — ใส่ข้อมูลจริงผ่าน Import (เฉพาะ strategy; ไฟล์ที่ให้ EV มาด้วยยังไม่แสดง EV)
+* ไฟล์ที่ import ใช้เฉพาะโหนดบนสุด — ยังไม่เดินไล่ `childrens` ไปถนนถัดไปอัตโนมัติ
 
 Roadmap ที่ทำต่อได้ง่าย: เพิ่ม depth อื่น ๆ (25/60bb) และ 9-max, import ทั้งไฟล์,
 export ชาร์ตเป็นรูป, ซิงก์ผ่านไฟล์ backup
@@ -165,7 +194,10 @@ Monte Carlo equity engine (correct 7-card evaluator), a documented EV model with
 assumptions, an in-grid range editor with local persistence, JSON import for solver output,
 plus a trainer, range-recall drills, a play-and-explain mode and a leak finder built from your
 own history. A **Postflop** screen plays a hand out street by street with exact board-aware equity,
-pot odds, draws/outs and a documented heuristic for the line. All data stays in `localStorage`.
+pot odds, draws/outs and a documented heuristic for the line, plus a per-board 13×13 grid.
+**Real solver numbers can be imported**: load a TexasSolver `output_result.json` (or the small
+pGTO JSON format) and that board's grid is drawn from the file's own mixes, with a Peak-style
+range action list above it. All data stays in `localStorage`.
 
 Open ranges are hand-authored for this build; defensive ranges are generated by an equity +
 playability model and are **not** solver output — every spot is badged with its provenance.

@@ -21,6 +21,7 @@
     log: [],         // trainer attempts
     drills: [],      // drill results
     play: [],        // play & explain hands
+    solves: {},      // boardKey -> normalised solver strategy (imported JSON)
   };
 
   let state = null;
@@ -45,6 +46,7 @@
         state.log = parsed.log || [];
         state.drills = parsed.drills || [];
         state.play = parsed.play || [];
+        state.solves = parsed.solves || {};
       } else {
         state = clone(defaults);
       }
@@ -83,6 +85,26 @@
   /* -------------------------------------------------------------- settings */
   function settings() { return state.settings; }
   function setSetting(k, v) { state.settings[k] = v; save(); }
+
+  /* ---------------------------------------------------------------- solves */
+  // Imported solver output: one entry per board ("game|board"). These are kept in
+  // the same localStorage blob, so they survive a reload and stay offline.
+  const MAX_SOLVES = 24;
+  function solve(key) { return state.solves[key] || null; }
+  function setSolve(key, solveObj) {
+    const keys = Object.keys(state.solves).sort((a, b) => (state.solves[a].ts || 0) - (state.solves[b].ts || 0));
+    while (keys.length >= MAX_SOLVES) delete state.solves[keys.shift()];
+    state.solves[key] = Object.assign({ ts: Date.now() }, solveObj);
+    save(true);
+  }
+  function clearSolve(key) {
+    delete state.solves[key];
+    save(true);
+  }
+  function solves() {
+    return Object.keys(state.solves).map((k) => Object.assign({ key: k }, state.solves[k]))
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  }
 
   /* ------------------------------------------------------------------ logs */
   function logAttempt(entry) {
@@ -150,6 +172,7 @@
     canPersist: () => canPersist,
     override, setOverride, clearOverride, hasOverride,
     settings, setSetting,
+    solve, setSolve, clearSolve, solves,
     logAttempt, logDrill, logPlay, stats,
     exportAll, importAll, resetAll, clearLogs, save,
   };
